@@ -63,12 +63,20 @@ function krDate(rel) {
 }
 function isKr(rel) { const d = krDate(rel); return !!d && d <= new Date(); }
 const fmtDate = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-const srvBadge = x => (isKr(x.release) ? 'KR' : 'JP');
+// 출시임박: 한섭 출시까지 30일 이하 남은 것. 한섭 기준에서도 미리 골라 세팅해 볼 수 있게 함께 보여 준다
+const KR_SOON_DAYS = 30;
+function krDaysLeft(rel) { const d = krDate(rel); return d ? Math.ceil((d - new Date()) / 86400000) : null; }
+function isKrSoon(rel) { const n = krDaysLeft(rel); return n !== null && n > 0 && n <= KR_SOON_DAYS; }
+const srvBadge = x => (isKr(x.release) ? 'KR' : isKrSoon(x.release) ? `출시임박 D-${krDaysLeft(x.release)}` : 'JP');
+const srvTag = x => `<span class="srv${isKrSoon(x.release) ? ' soon' : ''}">${srvBadge(x)}</span>`;
 function srvText(x) {
   const d = krDate(x.release);
-  return isKr(x.release) ? `한섭 ${fmtDate(d)} 출시(추정)` : `일섭 전용 · 한섭 ${d ? fmtDate(d) + ' 예정(추정)' : '미정'}`;
+  if (isKr(x.release)) return `한섭 ${fmtDate(d)} 출시(추정)`;
+  if (isKrSoon(x.release)) return `<span class="soon-txt">출시임박</span> · 한섭 ${fmtDate(d)} 출시 예정(추정, D-${krDaysLeft(x.release)})`;
+  return `일섭 전용 · 한섭 ${d ? fmtDate(d) + ' 예정(추정)' : '미정'}`;
 }
-const umaServerOk = u => state.server === 'jp' || isKr(u.release);
+const krOk = rel => isKr(rel) || isKrSoon(rel);
+const umaServerOk = u => state.server === 'jp' || krOk(u.release);
 function save() {
   localStorage.setItem('spk-state', JSON.stringify({
     deck: state.deck, deckB: state.deckB, courseId: state.courseId, style: state.style, server: state.server, cart: state.cart, tab: state.tab,
@@ -461,7 +469,7 @@ function onCartChange() {
 }
 $('btnClearCart').addEventListener('click', () => { state.cart = []; onCartChange(); });
 
-function serverOk(card) { return state.server === 'jp' || isKr(card.release); }
+function serverOk(card) { return state.server === 'jp' || krOk(card.release); }
 // 스킬의 서버 구분: 고유·계승은 그 우마무스메, 나머지는 그 스킬을 주는 카드·우마무스메(초기·각성 스킬)가 해당 서버에 있으면 표시.
 // 카드·우마무스메 어디에서도 얻을 수 없는 스킬(시나리오 등)은 그대로 둔다
 const SKILL_OK = new Map();
@@ -651,7 +659,7 @@ function renderPicker() {
     const h = hits(c);
     return `<div class="pick${dis ? ' disabled' : ''}" data-card="${c.id}" title="${esc(c.nameJp)}">
       <span class="type-badge t-${c.type}">${TYPE_NAME[c.type]} ${c.rarity}</span>
-      <span class="srv">${srvBadge(c)}</span>
+      ${srvTag(c)}
       ${c.img ? `<img src="${IMG_CARD}${c.img}" alt="" loading="lazy">` : ''}
       <div class="nm">${esc(c.name)}</div>
       <div class="sub">${esc(c.title)}</div>
@@ -1736,7 +1744,7 @@ function renderUmaPicker() {
     const dup = bpConflict(umaFor, u.id);
     return `<div class="uma-pick${u.id === cur ? ' on' : ''}${dup ? ' blocked' : ''}" data-uma="${u.id}"${dup ? ` data-dup="${dup}"` : ''}
       title="${dup ? `${BP_NAME[dup]}에 같은 캐릭터가 있어 고를 수 없습니다` : esc(u.nameJp)}">
-      <span class="srv">${srvBadge(u)}</span>${umaImg(u)}${dup ? `<span class="dup-note">${BP_NAME[dup]}과 중복</span>` : ''}
+      ${srvTag(u)}${umaImg(u)}${dup ? `<span class="dup-note">${BP_NAME[dup]}과 중복</span>` : ''}
       <div class="nm">${esc(u.name)}</div><div class="sub">${esc(u.title)}</div></div>`;
   }).join('')
     : '<div class="empty-msg" style="grid-column:1/-1">조건에 맞는 우마무스메가 없습니다.</div>';

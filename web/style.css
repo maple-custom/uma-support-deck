@@ -838,3 +838,7 @@ h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); font-weight: 600;
 .bp-red-row.wht { background: linear-gradient(90deg, #eef4ff, #fff); border-color: #c9daf8; box-shadow: inset 3px 0 0 #3d7be0; }
 .bp-red-row.wht .tag { background: #3d7be0; }
 .bp-red-row.wht .act:hover { background: #3d7be0; }
+
+/* 출시임박(한섭 출시까지 30일 이하) */
+.pick .srv.soon, .uma-pick .srv.soon { background: #e8590c; font-weight: 700; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+.soon-txt { color: #e8590c; font-weight: 700; }
