@@ -40,7 +40,7 @@ const state = {
   deckB: Array.isArray(saved.deckB) && saved.deckB.length === 6 ? saved.deckB : emptyDeck(),  // ③ 인자작 편성
   courseId: saved.courseId || (COURSES.find(c => c.track === '도쿄' && c.surface === '잔디' && c.dist === 2400) || COURSES[0]).id,
   style: saved.style || 2,
-  server: 'all',   // 서버 구분 없이 전체(글로벌·일본) 카드·캐릭터
+  server: ['kr', 'jp'].includes(saved.server) ? saved.server : 'kr',   // 한섭 / 일섭
   cart: Array.isArray(saved.cart) ? saved.cart : [],
   tab: ['deck', 'race', 'compare', 'bp'].includes(saved.tab) ? saved.tab : 'deck',
   cat: 'acc',
@@ -53,6 +53,22 @@ const state = {
 };
 state.deck = state.deck.map(d => (d && CARD_BY_ID.has(d.id) ? d : null));
 state.deckB = state.deckB.map(d => (d && CARD_BY_ID.has(d.id) ? d : null));
+// ---- 서버: 한섭은 일섭과 같은 순서로 약 1년 4개월 늦게 출시된다고 보고 '일섭 출시일 + 476일'로 계산한다
+// (예: 스테이 골드 일섭 2025-08-24 → 한섭 2026-12-13)
+const KR_LAG_DAYS = 476;
+function krDate(rel) {
+  if (!rel) return null;
+  const d = new Date(rel + 'T00:00:00'); if (isNaN(d)) return null;
+  d.setDate(d.getDate() + KR_LAG_DAYS); return d;
+}
+function isKr(rel) { const d = krDate(rel); return !!d && d <= new Date(); }
+const fmtDate = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+const srvBadge = x => (isKr(x.release) ? 'KR' : 'JP');
+function srvText(x) {
+  const d = krDate(x.release);
+  return isKr(x.release) ? `한섭 ${fmtDate(d)} 출시(추정)` : `일섭 전용 · 한섭 ${d ? fmtDate(d) + ' 예정(추정)' : '미정'}`;
+}
+const umaServerOk = u => state.server === 'jp' || isKr(u.release);
 function save() {
   localStorage.setItem('spk-state', JSON.stringify({
     deck: state.deck, deckB: state.deckB, courseId: state.courseId, style: state.style, server: state.server, cart: state.cart, tab: state.tab,
@@ -162,6 +178,7 @@ function renderCourseControls() {
   const dists = COURSES.filter(c => c.track === cur.track && c.surface === cur.surface);
   fillSelect($('selDist'), dists.map(c => c.id), cur.id, id => { const c = courseById.get(Number(id)); return `${c.dist}m (${c.dtypeName})`; });
   document.querySelectorAll('#segStyle button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === state.style));
+  document.querySelectorAll('#segServer button').forEach(b => b.classList.toggle('on', b.dataset.v === state.server));
 }
 function pickCourse(track, surface, dist) {
   let list = COURSES.filter(c => c.track === track);
@@ -178,6 +195,14 @@ $('selDist').addEventListener('change', e => { state.courseId = Number(e.target.
 $('segStyle').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   state.style = Number(b.dataset.v); onCourseChange();
+});
+$('segServer').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === state.server) return;
+  state.server = b.dataset.v; SKILL_OK.clear(); state.shown = PAGE;
+  renderCourseControls(); onDeckChange();
+  if (!$('pickerModal').hidden) { state.pickShown = PICK_PAGE; renderPicker(); }
+  if (!$('umaModal').hidden) renderUmaPicker();
+  toast(state.server === 'kr' ? '한섭 기준으로 카드·우마무스메·스킬을 보여 줍니다' : '일섭 기준(전체)으로 보여 줍니다');
 });
 function onCourseChange() {
   state.shown = PAGE; state.preview = null; save();
@@ -264,7 +289,7 @@ function renderCardDetail(k = 'A') {
   const gains = currentGains();
   const chips = [...c.hint.map(s => [s, false]), ...c.event.map(s => [s, true])].map(([s, ev]) => skillChip(s, ev, gains)).join('');
   box.innerHTML = `<div class="cd-head"><span class="cd-title">${esc(c.name)} <span class="muted">${esc(c.title)}</span></span>
-    <span class="muted">${TYPE_NAME[c.type]} ${c.rarity} · Lv${cardLevel(c, d.lb)} · ${c.server === 'jp' ? '일본' : '글로벌'}</span></div>
+    <span class="muted">${TYPE_NAME[c.type]} ${c.rarity} · Lv${cardLevel(c, d.lb)} · ${srvText(c)}</span></div>
     <div class="eff-grid">${effHtml}</div>
     <div class="muted" style="margin-bottom:4px">보유 스킬 (클릭하면 장바구니)</div>
     <div class="chip-skills">${chips}</div>`;
@@ -346,7 +371,7 @@ function rankingList(cat, forTab = false) {
   const out = [];
   for (const [sid, g] of gains) {
     const s = SKILLS[sid];
-    if (!s || !s.cat) continue;
+    if (!s || !s.cat || !skillOk(sid)) continue;
     if (s.cat !== cat && (forTab || !q)) continue;  // 검색 중에는 가속·속도·패시브 탭 구분 없이 보여 줌
     if (!q && (s.kind || 'common') !== kind) continue;  // 검색어가 있으면 공용·계승·고유 전체에서 찾음
     if (rar !== 'all' && s.rarity !== rar) continue;
@@ -367,7 +392,7 @@ function renderRanking() {
   const q = $('rankSearch').value.trim();
   // 검색어에 맞지만 이 코스·각질에서는 발동하지 않는 스킬(각질·거리·경기장 조건 등)도 아래에 보여 준다
   const gainsNow = currentGains();
-  const off = q ? Object.values(SKILLS).filter(s => s.cat && !gainsNow.has(s.id) && skillMatches(s, q))
+  const off = q ? Object.values(SKILLS).filter(s => s.cat && !gainsNow.has(s.id) && skillOk(s.id) && skillMatches(s, q))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko')) : [];
   const max = list.length ? Math.max(list[0].g, 0.01) : 1;
   const view = list.slice(0, state.shown);
@@ -436,7 +461,23 @@ function onCartChange() {
 }
 $('btnClearCart').addEventListener('click', () => { state.cart = []; onCartChange(); });
 
-function serverOk(card) { return state.server === 'all' || card.server === state.server; }
+function serverOk(card) { return state.server === 'jp' || isKr(card.release); }
+// 스킬의 서버 구분: 고유·계승은 그 우마무스메, 나머지는 그 스킬을 주는 카드·우마무스메(초기·각성 스킬)가 해당 서버에 있으면 표시.
+// 카드·우마무스메 어디에서도 얻을 수 없는 스킬(시나리오 등)은 그대로 둔다
+const SKILL_OK = new Map();
+let SKILL_UMAS = null;
+function skillOk(sid) {
+  if (state.server === 'jp') return true;
+  if (SKILL_OK.has(sid)) return SKILL_OK.get(sid);
+  if (!SKILL_UMAS) {
+    SKILL_UMAS = new Map();
+    for (const u of window.UMAS || []) for (const x of [u.uniq, u.inh, ...(u.own || []), ...(u.awk || [])]) if (x) pushMap(SKILL_UMAS, x, u);
+  }
+  const cards = SKILL_CARDS.get(sid) || [], umas = SKILL_UMAS.get(sid) || [];
+  const ok = (!cards.length && !umas.length) || cards.some(x => serverOk(x.card)) || umas.some(umaServerOk);
+  SKILL_OK.set(sid, ok);
+  return ok;
+}
 function inDeck(cardId, k = 'A') { return getDeck(k).some(d => d && d.id === cardId); }
 function sortCards(a, b) { return (b.card.rarity === 'SSR') - (a.card.rarity === 'SSR') || (b.card.release || '').localeCompare(a.card.release || ''); }
 
@@ -610,7 +651,7 @@ function renderPicker() {
     const h = hits(c);
     return `<div class="pick${dis ? ' disabled' : ''}" data-card="${c.id}" title="${esc(c.nameJp)}">
       <span class="type-badge t-${c.type}">${TYPE_NAME[c.type]} ${c.rarity}</span>
-      <span class="srv">${c.server === 'jp' ? 'JP' : 'GL'}</span>
+      <span class="srv">${srvBadge(c)}</span>
       ${c.img ? `<img src="${IMG_CARD}${c.img}" alt="" loading="lazy">` : ''}
       <div class="nm">${esc(c.name)}</div>
       <div class="sub">${esc(c.title)}</div>
@@ -1107,6 +1148,7 @@ function renderBp() {
   $('bpCartBtn').classList.toggle('on', state.bpCart);
   $('bpDrawer').hidden = !state.bpCart;
   if (state.bpOpen) renderBpModal();
+  renderBpAff();
   if (typeof bpOv !== 'undefined' && bpOv && !bpOvBusy) renderOverview();   // 펼친 상태에서 내용이 바뀌면 그대로 다시 그림
   paintUmaColors();
   fitBpBoxes();
@@ -1196,6 +1238,36 @@ $('bpNodes').addEventListener('mouseout', e => {
   collapseBpBox(box);
 });
 
+// ---- 상성: 같은 상성 그룹(succession_relation)에 함께 든 캐릭터끼리 그 그룹의 점수를 더한다.
+// 총점 = 육성마·부모1 + 육성마·부모2 + 부모1·부모2 + Σ(육성마·부모·그 부모의 조부모 셋이 함께 든 그룹). ◎ 151 이상 · ○ 51 이상
+const REL = window.RELATIONS || { pt: {}, mem: {} };
+const REL_SETS = new Map(Object.entries(REL.mem).map(([c, ts]) => [Number(c), new Set(ts)]));
+function relPts(...charas) {
+  if (charas.some(c => !c)) return 0;
+  const [first, ...rest] = charas.map(c => REL_SETS.get(c) || new Set());
+  let sum = 0;
+  for (const t of first) if (rest.every(s => s.has(t))) sum += REL.pt[t] || 0;
+  return sum;
+}
+const bpChara = k => (UMA_BY_ID.get(state.bp[k].uma) || {}).chara || null;
+function bpAffinity() {
+  const c = bpChara('c');
+  const branch = (p, gs) => (c && bpChara(p) ? relPts(c, bpChara(p)) + gs.reduce((t, g) => t + relPts(c, bpChara(p), bpChara(g)), 0) : 0);
+  const b1 = branch('p1', ['g11', 'g12']), b2 = branch('p2', ['g21', 'g22']);
+  const pp = relPts(bpChara('p1'), bpChara('p2'));
+  return { b1, b2, pp, total: b1 + b2 + pp, ready: !!(c && (bpChara('p1') || bpChara('p2'))) };
+}
+const affMark = n => (n >= 151 ? '◎' : n >= 51 ? '○' : '△');
+function renderBpAff() {
+  const a = bpAffinity(), el = $('bpAff');
+  if (!a.ready) { el.innerHTML = '<span class="lbl">상성</span><span class="muted">육성마와 부모를 고르면 계산합니다</span>'; el.className = 'bp-aff'; return; }
+  el.className = 'bp-aff on m' + (a.total >= 151 ? 3 : a.total >= 51 ? 2 : 1);
+  el.innerHTML = `<span class="lbl">상성</span><b class="mk">${affMark(a.total)}</b><b class="pt">${a.total}</b>
+    <span class="br" title="육성마·부모 1 + 육성마·부모 1·조부모 1-1/1-2">부모 1 가지 <b>${a.b1}</b></span>
+    <span class="br" title="육성마·부모 2 + 육성마·부모 2·조부모 2-1/2-2">부모 2 가지 <b>${a.b2}</b></span>
+    <span class="br" title="부모 1·부모 2">부모끼리 <b>${a.pp}</b></span>`;
+}
+
 /** 부모·조부모 박스: 이름, 스킬 인자, 편성 카드(계략) */
 function bpBox(k, b) {
   const n = state.bp[k], u = UMA_BY_ID.get(n.uma);
@@ -1221,7 +1293,7 @@ function bpBox(k, b) {
   const inhOwn = inhChip(k, true);
   const inhGp = (BP_PARENTS[k] || []).map(x => inhChip(x, false)).join('');
   return `<div class="bp-box${u ? ' filled' : ''}" data-node="${k}"${u ? ` data-uc="${u.id}"` : ''} style="left:${pctX(b.x)};top:${pctY(b.y)};width:${pctX(b.w)};height:${pctY(b.h)}">
-    <div class="bx-head"><span class="role">${BP_NAME[k]}</span><b>${u ? esc(u.name) : '미선택'}</b>${u ? `<span class="muted">${esc(u.title)}</span>` : ''}<span class="go">상세 ›</span></div>
+    <div class="bx-head"><span class="role">${BP_NAME[k]}</span><b>${u ? esc(u.name) : '미선택'}</b>${u ? `<span class="muted">${esc(u.title)}</span>` : ''}${(k === 'p1' || k === 'p2') && u && bpChara('c') ? (a => `<span class="aff" title="이 가지의 상성 (육성마·${BP_NAME[k]} + 조부모 포함)">상성 ${a[k === 'p1' ? 'b1' : 'b2']}</span>`)(bpAffinity()) : ''}<span class="go">상세 ›</span></div>
     <div class="bx-row"><span class="k">계승</span>${inhOwn || '<span class="empty-note">—</span>'}</div>
     ${BP_PARENTS[k] ? `<div class="bx-row" data-fit="2"><span class="k">조부모 계승</span>${inhGp || '<span class="empty-note">조부모 미선택</span>'}</div>` : ''}
     <div class="bx-row" data-fit="1"><span class="k">인자</span>${redChip}${chips || (redChip ? '' : '<span class="empty-note">없음</span>')}</div>
@@ -1258,7 +1330,8 @@ function bpOvFlip(reverse) {
     anims.push(card.animate(reverse ? kf.reverse() : kf, {
       duration: BP_OV_MS, easing: BP_OV_EASE, fill: 'both', delay: reverse ? 0 : i * 28 }).finished.catch(() => {}));
   });
-  return Promise.all(anims);
+  // 창이 가려져 애니메이션이 멈춰 있어도 펼치기/닫기가 끝나도록 시간 제한을 둔다
+  return Promise.race([Promise.all(anims), new Promise(ok => setTimeout(ok, BP_OV_MS + 28 * 6 + 250))]);
 }
 async function openOverview() {
   if (bpOv || bpOvBusy) return;
@@ -1270,6 +1343,7 @@ async function openOverview() {
   renderOverview();
   ov.hidden = false;
   $('bpOvBtn').classList.add('on'); $('bpOvBtn').querySelector('.tx').textContent = '접기';
+  $('bpShotOv').hidden = false;
   const p = bpOvFlip(false);                   // 시작 위치(원래 박스 자리)를 먼저 잡은 뒤 원래 박스를 숨긴다
   $('bpStage').classList.add('ov-open');
   void ov.offsetHeight; ov.classList.add('show');
@@ -1283,6 +1357,7 @@ async function closeOverview() {
   const ov = $('bpOverview');
   ov.classList.remove('show');
   $('bpOvBtn').classList.remove('on'); $('bpOvBtn').querySelector('.tx').textContent = '펼치기';
+  $('bpShotOv').hidden = true;
   await bpOvFlip(true);
   $('bpStage').classList.remove('ov-open');
   ov.hidden = true;
@@ -1364,7 +1439,7 @@ function renderBpModal() {
     ['escape', '도주'], ['lead', '선행'], ['between', '선입'], ['chase', '추입']];
   const uq = u && u.uniq && SKILLS[u.uniq];
   $('bpWho').innerHTML = `<div class="muted">${BP_NAME[k]}</div>` + (u
-    ? `<b>${esc(u.name)}</b><div class="muted">${esc(u.title)} · ${'★'.repeat(u.rarity)} · ${u.server === 'jp' ? '일본' : '글로벌'}</div>
+    ? `<b>${esc(u.name)}</b><div class="muted">${esc(u.title)} · ${'★'.repeat(u.rarity)} · ${srvText(u)}</div>
        ${uq ? `<div style="margin-top:3px">고유: <b>${esc(uq.name)}</b></div>` : ''}
        <div class="apt${k !== 'c' ? ' pickable' : ''}">${APT.map(([a, t]) => k !== 'c'
          ? `<button class="${['S', 'A'].includes((u.apt || {})[a]) ? 'good' : ''}${n.red && n.red.apt === a ? ' red-on' : ''}" data-red="${a}" title="눌러서 ${RED_NAME[a]} 적인자로 지정 (다시 누르면 해제)">${t} ${(u.apt || {})[a] || '-'}</button>`
@@ -1391,8 +1466,20 @@ function renderBpModal() {
     (SKILLS[b].rarity === 'rare') - (SKILLS[a].rarity === 'rare') || SKILLS[a].name.localeCompare(SKILLS[b].name, 'ko'));
   const wide = k !== 'c';           // 부모·조부모는 세 칸(편성 스킬 | 계승 | 완성 된 인자)
   const facSet = new Set(n.fac);
-  $('bpCard').classList.toggle('wide', wide);
+  $('bpCard').classList.toggle('wide', true);   // 육성마는 오른쪽 칸에 보유 스킬을 보여 주므로 함께 네 칸
   $('bpFacCol').hidden = !wide;
+  $('bpOwnCol').hidden = wide;
+  if (!wide) {
+    const grp = (title, ids) => (ids = ids.filter(sid => SKILLS[sid])).length
+      ? `<div class="bp-group">${title} ${ids.length}개</div>` + ids.map(sid => bpSkillRow(sid, {})).join('') : '';
+    const evo = u && u.evo && u.evo.length ? `<div class="bp-group">진화 스킬 ${u.evo.length}개 <span class="muted">마신 계산 대상 아님</span></div>` +
+      u.evo.map(e => `<div class="bp-evo-row" title="${esc(e.desc)}">${e.icon ? `<img src="${IMG_ROOT}${e.icon}" alt="">` : '<span></span>'}
+        <div><b>${esc(e.name)}</b><span>${esc(e.desc)}</span></div></div>`).join('') : '';
+    const html = u ? grp('고유 스킬', u.uniq ? [u.uniq] : []) + grp('초기 스킬', u.own || []) + grp('각성 스킬', u.awk || []) + evo : '';
+    const cnt = u ? [u.uniq, ...(u.own || []), ...(u.awk || [])].filter(sid => sid && SKILLS[sid]).length + (u.evo || []).length : 0;
+    $('bpOwnCount').textContent = cnt ? `${cnt}개` : '';
+    $('bpOwnList').innerHTML = html || '<div class="empty-msg">육성마를 고르면 보유 스킬과 진화 스킬이 여기에 나옵니다.</div>';
+  }
   const pk = sid => (wide ? { pick: true, got: facSet.has(sid === (u && u.uniq) && u.inh ? u.inh : sid) } : {});
   $('bpDeckSkillCount').textContent = list.length ? `${list.length}개` : '';
   $('bpDeckHint').textContent = wide ? '눌러서 완성 된 인자에 추가' : '눌러서 장바구니에 담기/빼기';
@@ -1499,6 +1586,7 @@ function bpRedClick(e) {
   e.stopPropagation(); save(); renderBp();
 }
 $('bpWho').addEventListener('click', bpRedClick);
+$('bpOwnList').addEventListener('click', e => { const t = e.target.closest('[data-skill]'); if (t) toggleCart(Number(t.dataset.skill)); });
 // 청인자 고르기 창 바깥을 누르면 닫는다
 $('bpCard').addEventListener('click', e => { if (bpWhtPick && !e.target.closest('.wht-wrap')) { bpWhtPick = false; renderBpModal(); } });
 $('bpDeck').addEventListener('click', e => {
@@ -1642,13 +1730,13 @@ function closeUmaPicker() { $('umaModal').hidden = true; }
 function renderUmaPicker() {
   const q = normQ($('umaSearch').value);
   const cur = state.bp[umaFor].uma;
-  const list = (window.UMAS || []).filter(u => (state.server === 'all' || u.server === state.server) &&
+  const list = (window.UMAS || []).filter(u => umaServerOk(u) &&
     (!q || normQ(u.name + u.title + u.nameJp + (u.uniq && SKILLS[u.uniq] ? SKILLS[u.uniq].name : '')).includes(q)));
   $('umaGrid').innerHTML = list.length ? list.map(u => {
     const dup = bpConflict(umaFor, u.id);
     return `<div class="uma-pick${u.id === cur ? ' on' : ''}${dup ? ' blocked' : ''}" data-uma="${u.id}"${dup ? ` data-dup="${dup}"` : ''}
       title="${dup ? `${BP_NAME[dup]}에 같은 캐릭터가 있어 고를 수 없습니다` : esc(u.nameJp)}">
-      <span class="srv">${u.server === 'jp' ? 'JP' : 'GL'}</span>${umaImg(u)}${dup ? `<span class="dup-note">${BP_NAME[dup]}과 중복</span>` : ''}
+      <span class="srv">${srvBadge(u)}</span>${umaImg(u)}${dup ? `<span class="dup-note">${BP_NAME[dup]}과 중복</span>` : ''}
       <div class="nm">${esc(u.name)}</div><div class="sub">${esc(u.title)}</div></div>`;
   }).join('')
     : '<div class="empty-msg" style="grid-column:1/-1">조건에 맞는 우마무스메가 없습니다.</div>';
@@ -1665,13 +1753,172 @@ $('btnUmaClose').addEventListener('click', closeUmaPicker);
 $('umaModal').addEventListener('click', e => { if (e.target.id === 'umaModal') closeUmaPicker(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('bpSlotModal').hidden) closeSlotPicker();
+  if (!$('presetModal').hidden) closePresets();
+  else if (!$('bpSlotModal').hidden) closeSlotPicker();
   else if (!$('umaModal').hidden) closeUmaPicker();
   else if (!$('pickerModal').hidden) return;
   else if (!$('bpModal').hidden) closeBpNode();
   else if (!$('confirmModal').hidden) return;
   else if (bpOv && state.tab === 'bp') closeOverview();
 }, true);  // 캡처 단계: 카드 선택창이 열려 있으면 그 창만 닫히게
+
+// ---------------------------------------------------------------- 편성·청사진 저장
+// 이름을 붙여 브라우저(localStorage)에 여러 개 저장해 두고 불러오거나 지운다
+const PRESET_KEY = 'spk-presets';
+const presets = (() => { try { return Object.assign({ deck: [], bp: [] }, JSON.parse(localStorage.getItem(PRESET_KEY) || '{}')); } catch { return { deck: [], bp: [] }; } })();
+const savePresets = () => localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+let presetKind = 'deck';
+const PRESET_TITLE = { deck: '서포트 카드 편성 저장', bp: '청사진 저장' };
+function openPresets(kind) {
+  presetKind = kind;
+  $('presetTitle').textContent = PRESET_TITLE[kind];
+  $('presetName').value = '';
+  $('presetName').placeholder = kind === 'deck' ? '예: 도쿄 2400 선행' : '예: 중거리 선행 청사진';
+  $('presetModal').hidden = false;
+  renderPresets();
+  setTimeout(() => $('presetName').focus(), 30);
+}
+function closePresets() { $('presetModal').hidden = true; }
+function presetSummary(kind, p) {
+  if (kind === 'deck') return `<span class="ps-cards">${p.deck.map(d => { const c = d && CARD_BY_ID.get(d.id);
+    return c && c.img ? `<img src="${IMG_CARD}${c.img}" alt="" title="${esc(c.name)}">` : '<i></i>'; }).join('')}</span>`;
+  return `<span class="ps-umas">${BP_KEYS.map(k => { const u = UMA_BY_ID.get((p.bp[k] || {}).uma);
+    return u ? `<span class="pu${k === 'c' ? ' c' : ''}" title="${BP_NAME[k]} ${esc(u.name)}">${umaImg(u)}</span>` : '<span class="pu e"></span>'; }).join('')}</span>`;
+}
+function renderPresets() {
+  const list = presets[presetKind];
+  $('presetList').innerHTML = list.length ? list.map((p, i) => `<div class="ps-row" data-i="${i}">
+      <div class="ps-main"><b>${esc(p.name)}</b><span class="muted">${esc(p.at || '')}</span></div>
+      ${presetSummary(presetKind, p)}
+      <button class="ghost small" data-load="${i}">불러오기</button>
+      <button class="ghost small" data-over="${i}" title="지금 내용으로 덮어쓰기">덮어쓰기</button>
+      <button class="ps-del" data-del="${i}" title="삭제">✕</button></div>`).join('')
+    : '<div class="empty-msg">아직 저장한 것이 없습니다. 위에 이름을 적고 저장하세요.</div>';
+}
+const nowText = () => { const d = new Date(); return `${fmtDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const presetData = kind => (kind === 'deck' ? { deck: JSON.parse(JSON.stringify(state.deck)) } : { bp: JSON.parse(JSON.stringify(state.bp)) });
+$('presetSave').addEventListener('click', () => {
+  const name = $('presetName').value.trim() || (presetKind === 'deck' ? '편성' : '청사진') + ' ' + (presets[presetKind].length + 1);
+  presets[presetKind].unshift({ name, at: nowText(), ...presetData(presetKind) });
+  savePresets(); renderPresets(); $('presetName').value = '';
+  toast(`'${name}' 저장했습니다`);
+});
+$('presetName').addEventListener('keydown', e => { if (e.key === 'Enter') $('presetSave').click(); });
+$('presetList').addEventListener('click', async e => {
+  const list = presets[presetKind];
+  const ld = e.target.closest('[data-load]'), ov = e.target.closest('[data-over]'), del = e.target.closest('[data-del]');
+  if (ld) {
+    const p = list[Number(ld.dataset.load)];
+    if (presetKind === 'deck') state.deck = p.deck.map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null));
+    else BP_KEYS.forEach(k => { const n = p.bp[k] || {};
+      state.bp[k] = { uma: UMA_BY_ID.has(n.uma) ? n.uma : null, deck: (n.deck || emptyDeck()).map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null)),
+        inh: (n.inh || []).filter(x => SKILLS[x]), fac: (n.fac || []).filter(x => SKILLS[x]), red: n.red || null, wht: n.wht || null }; });
+    closePresets(); onDeckChange(); toast(`'${p.name}' 불러왔습니다`);
+  } else if (ov) {
+    const p = list[Number(ov.dataset.over)];
+    if (!await askConfirm({ title: '덮어쓸까요?', message: `'${esc(p.name)}'을(를) 지금 내용으로 바꿉니다.`, ok: '덮어쓰기' })) return;
+    Object.assign(p, presetData(presetKind), { at: nowText() }); savePresets(); renderPresets();
+  } else if (del) {
+    const p = list[Number(del.dataset.del)];
+    if (!await askConfirm({ title: '삭제할까요?', message: `'${esc(p.name)}'을(를) 지웁니다. 되돌릴 수 없습니다.`, ok: '삭제', danger: true })) return;
+    list.splice(Number(del.dataset.del), 1); savePresets(); renderPresets();
+  }
+});
+$('presetClose').addEventListener('click', closePresets);
+$('presetModal').addEventListener('click', e => { if (e.target.id === 'presetModal') closePresets(); });
+$('btnDeckPreset').addEventListener('click', () => openPresets('deck'));
+$('bpPresetBtn').addEventListener('click', e => { e.stopPropagation(); openPresets('bp'); });
+
+// ---------------------------------------------------------------- 이미지로 저장
+// 화면 요소를 복제해 SVG(foreignObject)에 스타일·이미지와 함께 담고, 캔버스에 그려 PNG로 내려받는다(외부 라이브러리 없음)
+let cssTextCache = null;
+async function pageCss() {
+  if (cssTextCache) return cssTextCache;
+  try { cssTextCache = await fetch('style.css').then(r => { if (!r.ok) throw 0; return r.text(); }); }
+  catch { cssTextCache = [...document.styleSheets].map(sh => { try { return [...sh.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } }).join('\n'); }
+  return cssTextCache;
+}
+const dataUrlCache = new Map();
+function toDataUrl(src) {
+  if (!dataUrlCache.has(src)) dataUrlCache.set(src, fetch(src).then(r => r.blob()).then(b => new Promise((ok, no) => {
+    const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); })));
+  return dataUrlCache.get(src);
+}
+const attrEsc = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+async function exportImage(clone, w, h, filename) {
+  const css = await pageCss();
+  let missing = 0;
+  await Promise.all([...clone.querySelectorAll('img')].map(async im => {
+    im.removeAttribute('loading');
+    try { im.setAttribute('src', await toDataUrl(im.src)); } catch { missing++; im.remove(); }
+  }));
+  const rootVars = getComputedStyle(document.documentElement);
+  const vars = [...new Set(css.match(/--[\w-]+(?=\s*:)/g) || [])].map(v => `${v}:${rootVars.getPropertyValue(v)}`).join(';');
+  const bodyFont = getComputedStyle(document.body).fontFamily.replace(/"/g, "'");
+  const xml = new XMLSerializer().serializeToString(clone);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="${attrEsc(`${vars};font-family:${bodyFont};color:var(--text);font-size:14px;width:${w}px;height:${h}px`)}">` +
+    `<style><![CDATA[${css.replace(/\]\]>/g, '')}]]></style>${xml}</div></foreignObject></svg>`;
+  const bad = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror');
+  if (bad) throw new Error('svg: ' + bad.textContent.slice(0, 200));
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const scale = Math.min(2, 4096 / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+  const ctx = cv.getContext('2d'); ctx.scale(scale, scale); ctx.drawImage(img, 0, 0);
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  if (!blob) throw new Error('canvas');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return missing;
+}
+const fileStamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`; };
+async function runExport(btn, make) {
+  if (btn.disabled) return;
+  btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="ic">⏳</span><span class="tx">저장 중…</span>';
+  try {
+    const missing = await make();
+    toast(missing ? `이미지를 저장했습니다 (그림 ${missing}개는 불러오지 못해 빠졌습니다)` : '이미지를 저장했습니다');
+  } catch (err) {
+    console.error(err);
+    toast('이미지를 만들지 못했습니다. 웹 서버(또는 GitHub Pages)로 열었을 때 동작합니다');
+  } finally { btn.disabled = false; btn.innerHTML = old; }
+}
+// 청사진 화면 그대로(버튼·장바구니 제외)
+function exportStage() {
+  return runExport($('bpShotBtn'), () => {
+    const st = $('bpStage'), w = st.clientWidth, h = st.clientHeight;
+    const clone = st.cloneNode(true);
+    clone.classList.remove('ov-open');
+    clone.querySelectorAll('#bpOverview, .bp-ov-btn, .bp-cart-btn, .bp-tools, .bp-shot-ov').forEach(x => x.remove());
+    clone.querySelectorAll('.bp-box.expanded').forEach(b => { b.classList.remove('expanded', 'collapsing'); b.style.height = b.dataset.hcss || b.style.height; b.style.transform = ''; });
+    clone.style.width = w + 'px'; clone.style.height = h + 'px'; clone.style.margin = '0';
+    clone.removeAttribute('id');
+    return exportImage(clone, w, h, `청사진_${fileStamp()}.png`);
+  });
+}
+// 펼치기 화면: 정렬된 박스 6개만(흐린 배경 없이)
+function exportOverview() {
+  return runExport($('bpShotOv'), () => {
+    const st = $('bpStage'), w = st.clientWidth, grid = $('bpOvGrid');
+    const wrap = document.createElement('div');
+    wrap.className = 'bp-stage bp-shot-wrap';
+    wrap.style.cssText = `width:${w}px;margin:0;aspect-ratio:auto;height:auto;overflow:visible;border:0;border-radius:0`;
+    const g = grid.cloneNode(true);
+    g.removeAttribute('id'); g.style.paddingTop = '2.2cqw';
+    wrap.appendChild(g);
+    // 화면 밖에 잠깐 붙여 실제 높이를 잰다
+    wrap.style.position = 'fixed'; wrap.style.left = '-99999px'; wrap.style.top = '0';
+    document.body.appendChild(wrap);
+    const h = Math.ceil(wrap.scrollHeight);
+    wrap.remove(); wrap.style.position = ''; wrap.style.left = ''; wrap.style.top = '';
+    wrap.style.height = h + 'px';
+    return exportImage(wrap, w, h, `청사진_펼치기_${fileStamp()}.png`);
+  });
+}
+$('bpShotBtn').addEventListener('click', e => { e.stopPropagation(); exportStage(); });
+$('bpShotOv').addEventListener('click', e => { e.stopPropagation(); exportOverview(); });
 
 // ---------------------------------------------------------------- 시작
 renderCourseControls();

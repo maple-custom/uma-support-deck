@@ -16,6 +16,11 @@
     <button data-v="bp">④ 청사진</button>
   </nav>
   <div class="controls">
+    <div class="ctl">서버
+      <div class="seg" id="segServer" title="한섭: 일섭 출시일 + 1년 4개월로 계산한 출시분만 · 일섭: 전체">
+        <button data-v="kr">한섭</button><button data-v="jp">일섭</button>
+      </div>
+    </div>
     <label class="ctl">경기장 <select id="selTrack"></select></label>
     <label class="ctl">노면 <select id="selSurface"></select></label>
     <label class="ctl">거리 <select id="selDist"></select></label>
@@ -32,7 +37,10 @@
   <section class="panel" id="deckPanel">
     <div class="panel-head">
       <h2>서포트 카드 편성</h2>
-      <button class="ghost small" id="btnClearDeck">비우기</button>
+      <span class="btn-row">
+        <button class="ghost small" id="btnDeckPreset" title="이 편성을 이름 붙여 저장하거나, 저장한 편성을 불러옵니다">💾 저장·불러오기</button>
+        <button class="ghost small" id="btnClearDeck">비우기</button>
+      </span>
     </div>
     <div class="slots" id="slots"></div>
     <div id="cardDetail" class="card-detail"></div>
@@ -155,8 +163,14 @@
   <div class="bp-stage" id="bpStage">
     <svg class="bp-lines" id="bpLines" viewBox="0 0 1920 1100" preserveAspectRatio="none"></svg>
     <div id="bpNodes"></div>
-    <button class="bp-reset-btn" id="bpReset" title="청사진의 모든 우마무스메·편성·인자를 비웁니다">↺ 청사진 초기화</button>
+    <div class="bp-aff" id="bpAff"></div>
+    <div class="bp-tools">
+      <button class="bp-reset-btn" id="bpReset" title="청사진의 모든 우마무스메·편성·인자를 비웁니다">↺ 청사진 초기화</button>
+      <button class="bp-tool-btn" id="bpPresetBtn" title="청사진을 이름 붙여 저장하거나, 저장한 청사진을 불러옵니다">💾 저장·불러오기</button>
+      <button class="bp-tool-btn" id="bpShotBtn" title="지금 청사진 화면을 PNG 이미지로 저장합니다"><span class="ic">📷</span><span class="tx">이미지로 저장</span></button>
+    </div>
     <div class="bp-overview" id="bpOverview" hidden><div class="bp-ov-grid" id="bpOvGrid"></div></div>
+    <button class="bp-ov-btn bp-shot-ov" id="bpShotOv" hidden title="펼친 화면(박스 6개)을 PNG 이미지로 저장합니다"><span class="ic">📷</span><span class="tx">이미지로 저장</span></button>
     <button class="bp-ov-btn" id="bpOvBtn" title="부모·조부모 박스를 모두 펼쳐 한눈에 보기 (바깥을 누르면 닫힘)"><span class="ic">⤢</span><span class="tx">펼치기</span></button>
     <button class="bp-cart-btn" id="bpCartBtn" title="스킬 장바구니 펼치기/접기 (바깥을 누르면 접힘)">🛒<span id="bpCartCount"></span></button>
   </div>
@@ -206,6 +220,11 @@
       <div class="bp-hint">왼쪽 두 칸의 스킬을 누르면 여기에 추가됩니다.</div>
       <div class="bp-list" id="bpFacList"></div>
     </div>
+    <div class="bp-col" id="bpOwnCol" hidden>
+      <div class="bp-sub-head">육성마 보유 스킬 <span class="muted" id="bpOwnCount"></span></div>
+      <div class="bp-hint">고유·초기·각성 스킬은 눌러서 장바구니에 담기/빼기</div>
+      <div class="bp-list" id="bpOwnList"></div>
+    </div>
   </div>
 </div>
 
@@ -233,6 +252,19 @@
       <button class="ghost" id="confirmCancel">취소</button>
       <button class="primary" id="confirmOk">확인</button>
     </div>
+  </div>
+</div>
+
+<!-- 편성·청사진 저장 -->
+<div class="modal" id="presetModal" hidden>
+  <div class="preset-box">
+    <div class="modal-head"><h2 id="presetTitle">저장</h2><button class="ghost" id="presetClose">닫기</button></div>
+    <div class="ps-new">
+      <input type="text" id="presetName" maxlength="40" placeholder="이름">
+      <button class="primary" id="presetSave">지금 내용 저장</button>
+    </div>
+    <div class="ps-hint muted">이 브라우저에 저장됩니다. 다른 기기·브라우저에서는 보이지 않습니다.</div>
+    <div class="ps-list" id="presetList"></div>
   </div>
 </div>
 
@@ -301,6 +333,7 @@
 <script src="data/cards.js"></script>
 <script src="data/umas.js"></script>
 <script src="data/uma_colors.js"></script>
+<script src="data/relations.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
