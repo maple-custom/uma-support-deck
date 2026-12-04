@@ -472,6 +472,11 @@ $('btnClearCart').addEventListener('click', () => { state.cart = []; onCartChang
 function serverOk(card) { return state.server === 'jp' || krOk(card.release); }
 // 스킬의 서버 구분: 고유·계승은 그 우마무스메, 나머지는 그 스킬을 주는 카드·우마무스메(초기·각성 스킬)가 해당 서버에 있으면 표시.
 // 카드·우마무스메 어디에서도 얻을 수 없는 스킬(시나리오 등)은 그대로 둔다
+// 카드·우마무스메 데이터에 획득처가 없지만 특정 우마무스메와 함께 들어오는 스킬 → 그 우마무스메(카드 번호)의 출시를 따른다
+const SKILL_RELEASED_WITH = {
+  204622: 114101,   // 연면 ← 에피파네이아
+  204452: 113601,   // 성녀의 시련 ← 레드 디자이어
+};
 const SKILL_OK = new Map();
 let SKILL_UMAS = null;
 function skillOk(sid) {
@@ -481,7 +486,8 @@ function skillOk(sid) {
     SKILL_UMAS = new Map();
     for (const u of window.UMAS || []) for (const x of [u.uniq, u.inh, ...(u.own || []), ...(u.awk || [])]) if (x) pushMap(SKILL_UMAS, x, u);
   }
-  const cards = SKILL_CARDS.get(sid) || [], umas = SKILL_UMAS.get(sid) || [];
+  const cards = SKILL_CARDS.get(sid) || [], umas = (SKILL_UMAS.get(sid) || []).slice();
+  if (SKILL_RELEASED_WITH[sid] && UMA_BY_ID.has(SKILL_RELEASED_WITH[sid])) umas.push(UMA_BY_ID.get(SKILL_RELEASED_WITH[sid]));
   const ok = (!cards.length && !umas.length) || cards.some(x => serverOk(x.card)) || umas.some(umaServerOk);
   SKILL_OK.set(sid, ok);
   return ok;
