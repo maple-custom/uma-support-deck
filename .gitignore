@@ -1,0 +1,17 @@
+# 웹사이트 구동에 필요한 파일만 올립니다 (원천 데이터·빌드 캐시는 제외)
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/README.md
+!/web/
+!/umamusumedb-main/
+/umamusumedb-main/*
+!/umamusumedb-main/LICENSE
+!/umamusumedb-main/public/
+/umamusumedb-main/public/*
+!/umamusumedb-main/public/img/
+/umamusumedb-main/public/img/*
+!/umamusumedb-main/public/img/cards/
+!/umamusumedb-main/public/img/characters/
+!/umamusumedb-main/public/img/skills/
