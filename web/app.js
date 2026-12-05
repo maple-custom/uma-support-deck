@@ -1691,6 +1691,149 @@ $('bpReset').addEventListener('click', async e => {
 
 // ---- 장바구니의 계승 원천 → 청사진 자리 고르기 (부모 1·2, 조부모 1-1 ~ 2-2)
 let slotFor = null;     // { uma, sid }
+// ---- 자동 배치: 장바구니의 계승 스킬 → 그 원천 우마무스메들을 부모·조부모 6자리에 상성 최대가 되게 놓는다.
+// 진화 가능한 계승 스킬(진화형을 담았거나 원래 계승 스킬에 진화형이 있는 것)의 원천은 항상 부모 자리에 둔다.
+function bpAutoReqs() {
+  const reqs = new Map(), skipped = [];
+  for (const sid of state.cart) {
+    const s = SKILLS[sid]; if (!s || s.kind !== 'inherit') continue;
+    const base = s.evo || sid;
+    const umas = (INH_SOURCES.get(base) || []).filter(umaServerOk);
+    if (!umas.length) { skipped.push(s.name); continue; }
+    const r = reqs.get(base) || { base, sids: [], umas, evo: false };
+    r.sids.push(sid);
+    r.evo = r.evo || !!s.evo || !!(SKILLS[base] && SKILLS[SKILLS[base].evoTo]);
+    reqs.set(base, r);
+  }
+  return { reqs: [...reqs.values()], skipped };
+}
+const REL_MEMO = new Map();
+const relMemo = (...cs) => { const k = cs.join(','); let v = REL_MEMO.get(k); if (v === undefined) REL_MEMO.set(k, v = relPts(...cs)); return v; };
+function bpAffinityOf(ch) {   // ch: 자리 키 → 캐릭터 id
+  const c = ch.c;
+  const branch = (p, gs) => (c && ch[p] ? relMemo(c, ch[p]) + gs.reduce((t, g) => t + (ch[g] ? relMemo(c, ch[p], ch[g]) : 0), 0) : 0);
+  const b1 = branch('p1', ['g11', 'g12']), b2 = branch('p2', ['g21', 'g22']);
+  const pp = ch.p1 && ch.p2 ? relMemo(ch.p1, ch.p2) : 0;
+  return { b1, b2, pp, total: b1 + b2 + pp };
+}
+function bpAutoPlan() {
+  const cu = UMA_BY_ID.get(state.bp.c.uma);
+  if (!cu) return { error: '육성마를 먼저 고르세요. 상성은 육성마 기준으로 계산합니다.' };
+  const { reqs, skipped } = bpAutoReqs();
+  if (!reqs.length) return { error: '장바구니에 계승 스킬(계승 원천이 있는 스킬)을 담아 주세요.' + (skipped.length ? ` (이 서버에 원천이 없는 스킬: ${skipped.join(', ')})` : '') };
+  // 원천이 6명보다 많으면 6명만 고른다(빠지는 원천도 함께 골라 상성 최대). 진화 원천은 부모 2자리뿐이라 3명 이상이면 일부가 빠진다
+  const evoN = reqs.filter(r => r.evo).length;
+  const need = Math.min(6, reqs.length, reqs.length - evoN + 2);
+  let skips = reqs.length - need;
+  if (reqs.length <= 6 && evoN > 2) return { error: `진화 가능한 계승 스킬의 원천이 ${evoN}명입니다. 부모 자리는 2개뿐이라 2명 이하로 줄이거나, 원천을 7명 이상 담아 일부를 빼고 고르게 하세요.` };
+  if (reqs.length > 6) { const f = bpAutoPlanMany(cu, reqs); return f ? { ...f, reqs, skipped, total0: reqs.length } : { error: '조건을 모두 만족하는 배치가 없습니다.' }; }
+  reqs.sort((a, b) => b.evo - a.evo);            // 부모 고정부터 놓아 가지치기
+  const ch = { c: cu.chara }, at = {}, out = [];
+  let best = null, tried = 0;
+  const ok = (k, chara) => !BP_CONFLICT[k].some(o => (o === 'c' ? ch.c : at[o] && ch[o]) === chara);
+  const dfs = i => {
+    if (i === reqs.length) {
+      tried++;
+      const a = bpAffinityOf(ch);
+      const par = (at.p1 ? 1 : 0) + (at.p2 ? 1 : 0);   // 같은 점수면 부모 자리를 채운 쪽
+      if (!best || a.total > best.total || (a.total === best.total && par > best.par)) best = { ...a, par, at: { ...at }, excluded: out.slice() };
+      return;
+    }
+    const r = reqs[i];
+    if (skips > 0) { skips--; out.push(r); dfs(i + 1); out.pop(); skips++; }   // 이 원천은 빼고
+    for (const k of r.evo ? ['p1', 'p2'] : BP_SLOTS) {
+      if (at[k]) continue;
+      for (const u of r.umas) {
+        if (!ok(k, u.chara)) continue;
+        at[k] = u.id; ch[k] = u.chara;
+        dfs(i + 1);
+        delete at[k]; delete ch[k];
+      }
+    }
+  };
+  dfs(0);
+  if (!best) return { error: '조건을 모두 만족하는 배치가 없습니다. 같은 캐릭터(의상 무관)는 같은 가지에 함께 둘 수 없고, 육성마와 같은 캐릭터는 부모가 될 수 없습니다.' };
+  return { ...best, reqs, skipped, tried, total0: reqs.length };
+}
+/** 원천이 7명 이상: 부모 둘을 모두 시도하고, 조부모는 가지마다 점수 상위 후보만 추려 끝까지 비교한다.
+ *  (한 가지에 2자리뿐이라 각 가지 상위 4명 밖의 후보가 최적에 들 수 없다.) 진화 원천은 부모가 아니면 뺀다 */
+function bpAutoPlanMany(cu, reqs) {
+  const c = cu.chara;
+  const items = reqs.flatMap((r, ri) => r.umas.map(u => ({ r, ri, u, ch: u.chara })));
+  let best = null, tried = 0;
+  const better = (t, n) => !best || t > best.total || (t === best.total && n > best.n);
+  for (const P1 of items) for (const P2 of items) {
+    if (P1.ri === P2.ri || P1.ch === P2.ch || P1.ch === c || P2.ch === c) continue;
+    const base = relMemo(c, P1.ch) + relMemo(c, P2.ch) + relMemo(P1.ch, P2.ch);
+    const pool = items.filter(g => g.ri !== P1.ri && g.ri !== P2.ri && !g.r.evo);
+    const top = (P, k) => pool.filter(g => g.ch !== P.ch).map(g => ({ g, v: relMemo(c, P.ch, g.ch) }))
+      .sort((a, b) => b.v - a.v).slice(0, k).map(x => x.g);
+    const cand = [...new Set([...top(P1, 4), ...top(P2, 4)])];
+    const pairs = P => {        // 한 가지의 조부모 두 자리(순서 무관, 빈 자리 포함)
+      const ok = cand.filter(g => g.ch !== P.ch), out = [[]];
+      ok.forEach((g, i) => { out.push([g]); for (let j = i + 1; j < ok.length; j++) if (ok[j].ri !== g.ri && ok[j].ch !== g.ch) out.push([g, ok[j]]); });
+      return out.map(gs => ({ gs, v: gs.reduce((t, g) => t + relMemo(c, P.ch, g.ch), 0) }));
+    };
+    const A = pairs(P1), B = pairs(P2);
+    for (const a of A) for (const b of B) {
+      tried++;
+      if (b.gs.some(g => a.gs.some(h => h.ri === g.ri))) continue;
+      const t = base + a.v + b.v, n = a.gs.length + b.gs.length;
+      if (better(t, n)) best = { total: t, n, b1: relMemo(c, P1.ch) + a.v, b2: relMemo(c, P2.ch) + b.v, pp: relMemo(P1.ch, P2.ch), P1, P2, a: a.gs, b: b.gs };
+    }
+  }
+  if (!best) return null;
+  const at = { p1: best.P1.u.id, p2: best.P2.u.id };
+  const used = new Set([best.P1.ri, best.P2.ri]);
+  [['g11', 'g12', best.a, best.P1], ['g21', 'g22', best.b, best.P2]].forEach(([k1, k2, gs, P]) => {
+    gs.forEach((g, i) => { at[i ? k2 : k1] = g.u.id; used.add(g.ri); });
+    for (const k of [k1, k2]) {    // 상위 후보로 못 채운 자리는 점수 0인 남은 원천으로 채운다
+      if (at[k]) continue;
+      const sib = UMA_BY_ID.get(at[k === k1 ? k2 : k1]);
+      const g = items.find(x => !used.has(x.ri) && !x.r.evo && x.ch !== P.ch && (!sib || sib.chara !== x.ch));
+      if (g) { at[k] = g.u.id; used.add(g.ri); }
+    }
+  });
+  const ch = { c };
+  for (const k in at) ch[k] = UMA_BY_ID.get(at[k]).chara;
+  return { ...bpAffinityOf(ch), at, tried, excluded: reqs.filter((r, i) => !used.has(i)) };
+}
+function bpApplyPlan(plan) {
+  const old = state.bp, byUma = new Map();
+  for (const k of BP_SLOTS) if (old[k].uma) byUma.set(old[k].uma, old[k]);
+  const fresh = uma => ({ uma, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null });
+  for (const k of BP_SLOTS) {
+    const id = plan.at[k];
+    state.bp[k] = id ? (byUma.get(id) ? { ...byUma.get(id), uma: id } : fresh(id)) : fresh(null);
+  }
+  save(); renderBp(); renderCart();
+}
+async function bpAutoPlace() {
+  const plan = bpAutoPlan();
+  if (plan.error) { toast(plan.error); return; }
+  const row = k => {
+    const u = UMA_BY_ID.get(plan.at[k]);
+    const r = u && plan.reqs.find(x => x.umas.some(v => v.id === u.id));
+    const sk = r ? r.sids.map(sid => SKILLS[sid].name).join(', ') : '';
+    const evo = r && r.evo && (k === 'p1' || k === 'p2') ? ' <b class="evo-mark">진화</b>' : '';
+    return `<tr><th>${BP_NAME[k]}</th><td>${u ? `<b>${esc(u.name)}</b> <span class="muted">${esc(u.title)}</span>` : '<span class="muted">비움</span>'}</td><td class="muted">${esc(sk)}${evo}</td></tr>`;
+  };
+  const lost = BP_SLOTS.map(k => state.bp[k].uma).filter(id => id && !Object.values(plan.at).includes(id)).map(id => UMA_BY_ID.get(id)).filter(Boolean);
+  const okGo = await askConfirm({
+    title: '청사진 자동 배치',
+    message: `<div class="auto-plan"><div class="auto-score">상성 <b>${affMark(plan.total)} ${plan.total}</b>
+        <span class="muted">부모 1 가지 ${plan.b1} · 부모 2 가지 ${plan.b2} · 부모끼리 ${plan.pp}</span></div>
+      <table>${BP_SLOTS.map(row).join('')}</table>
+      <div class="muted small">육성마 ${esc(UMA_BY_ID.get(state.bp.c.uma).name)} 기준 · ${plan.tried}가지 배치 중 최대. 진화 가능한 계승 스킬의 원천은 부모 자리에 고정했습니다.
+      이미 청사진에 있던 우마무스메는 편성·인자를 그대로 가지고 자리를 옮깁니다.${lost.length ? `<br><b>빠지는 우마무스메:</b> ${lost.map(u => esc(u.name)).join(', ')} (편성·인자도 함께 지워집니다 — 필요하면 먼저 저장하세요)` : ''}
+      ${plan.excluded.length ? `<br><b>자리가 모자라 뺀 원천 ${plan.excluded.length}명</b> (원천 ${plan.total0}명 중 상성이 가장 높은 ${plan.total0 - plan.excluded.length}명 선택): ${plan.excluded.map(r => `${esc(r.umas[0].name)}(${r.sids.map(sid => esc(SKILLS[sid].name)).join(', ')})`).join(', ')}` : ''}
+      ${plan.skipped.length ? `<br>이 서버에 원천이 없어 제외: ${plan.skipped.map(esc).join(', ')}` : ''}</div></div>`,
+    ok: '이대로 배치',
+  });
+  if (okGo) { bpApplyPlan(plan); toast(`자동 배치 완료 — 상성 ${affMark(plan.total)} ${plan.total}`); }
+}
+$('btnAutoBp').addEventListener('click', bpAutoPlace);
+
 function openSlotPicker(umaId, sid) {
   const u = UMA_BY_ID.get(umaId) || UMA_BY_ID.get(Number(umaId)); if (!u) return;
   slotFor = { uma: u.id, sid };

@@ -844,3 +844,14 @@ h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); font-weight: 600;
 /* 출시임박(한섭 출시까지 30일 이하) */
 .pick .srv.soon, .uma-pick .srv.soon { background: #e8590c; font-weight: 700; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 .soon-txt { color: #e8590c; font-weight: 700; }
+
+/* 청사진 자동 배치 (장바구니가 청사진 탭에 있을 때만) */
+#btnAutoBp { display: none; }
+#cartSlotBp #btnAutoBp { display: inline-flex; }
+.auto-plan table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+.auto-plan th { text-align: left; white-space: nowrap; padding: 3px 8px 3px 0; color: var(--muted, #6b7385); font-weight: 600; }
+.auto-plan td { padding: 3px 6px; border-top: 1px solid var(--line, #e3e7ee); }
+.auto-plan tr:first-child td { border-top: 0; }
+.auto-score { font-size: 14px; } .auto-score b { font-size: 16px; margin-right: 6px; }
+.auto-plan .small { font-size: 12px; line-height: 1.5; }
+.evo-mark { background: linear-gradient(90deg, #f9a8d4, #f472b6); color: #fff; border-radius: 4px; padding: 0 4px; font-size: 10px; }
