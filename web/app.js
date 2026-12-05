@@ -95,6 +95,9 @@ const WHT_NAME = { speed: '스피드', stamina: '스태미나', power: '파워',
 const whtText = w => `${WHT_NAME[w.stat]} ${'★'.repeat(w.star)}`;
 const starHtml = n => `<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 let bpWhtPick = false;   // 상세 화면의 청인자 고르기 창이 열려 있는지
+let bpGrnPick = false;   // 상세 화면의 녹인자(고유 스킬 인자) 별 고르기가 열려 있는지
+// 녹인자 = 그 우마무스메 고유 스킬의 인자(1~3성). 노드에는 별 수만 두고 스킬은 그 자리 우마무스메의 고유 스킬
+const grnSkill = key => { const u = UMA_BY_ID.get(state.bp[key].uma); return u && u.uniq && SKILLS[u.uniq] ? SKILLS[u.uniq] : null; };
 const BP_SLOTS = ['p1', 'p2', 'g11', 'g12', 'g21', 'g22'];   // 계승 원천을 놓을 수 있는 자리
 /** 계승 스킬 id → 그 계승 스킬을 주는 우마무스메(의상)들 */
 const INH_SOURCES = new Map();
@@ -110,7 +113,8 @@ state.bp = Object.fromEntries(BP_KEYS.map(k => {
   return [k, { uma: UMA_BY_ID.has(n.uma) ? n.uma : null, deck: deck.map(d => (d && CARD_BY_ID.has(d.id) ? d : null)),
     inh: old ? [] : ok(n.inh), fac: old ? ok(n.inh) : ok(n.fac),
     red: n.red && RED_NAME[n.red.apt] && [1, 2, 3].includes(n.red.star) ? { apt: n.red.apt, star: n.red.star } : null,
-    wht: n.wht && WHT_NAME[n.wht.stat] && [1, 2, 3].includes(n.wht.star) ? { stat: n.wht.stat, star: n.wht.star } : null }];
+    wht: n.wht && WHT_NAME[n.wht.stat] && [1, 2, 3].includes(n.wht.star) ? { stat: n.wht.stat, star: n.wht.star } : null,
+    grn: n.grn && [1, 2, 3].includes(n.grn.star) ? { star: n.grn.star } : null }];
 }));
 state.bpOpen = null;     // 펼친 원(노드 키)
 state.bpCart = false;    // 장바구니 펼침
@@ -1182,7 +1186,7 @@ function fitBpBoxes() {
     const over = () => box.scrollHeight > box.clientHeight + 1;
     for (const r of rows) {
       if (!over()) break;
-      const chips = [...r.querySelectorAll('.fchip:not(.red):not(.wht)')];
+      const chips = [...r.querySelectorAll('.fchip:not(.red):not(.wht):not(.grn)')];
       if (!chips.length) continue;
       const more = document.createElement('span');
       more.className = 'bx-more';
@@ -1294,7 +1298,8 @@ function bpBox(k, b) {
     return `<span class="fchip ${s.kind === 'inherit' ? 'inherit' : s.rarity}" title="${esc(s.desc)}">${esc(s.name)}${g !== undefined ? ` <b>${fmt(g)}</b>` : ''}</span>`;
   }).join('');
   const redChip = (n.wht && k !== 'c' ? `<span class="fchip wht" title="청인자">${whtText(n.wht)}</span>` : '')
-    + (n.red && k !== 'c' ? `<span class="fchip red" title="적인자">${redText(n.red)}</span>` : '');
+    + (n.red && k !== 'c' ? `<span class="fchip red" title="적인자">${redText(n.red)}</span>` : '')
+    + (n.grn && k !== 'c' && grnSkill(k) ? `<span class="fchip grn" title="녹인자 — ${esc(grnSkill(k).desc)}">${esc(grnSkill(k).name)} ${'★'.repeat(n.grn.star)}</span>` : '');
   const cards = n.deck.map(d => {
     const c = d && CARD_BY_ID.get(d.id);
     return c && c.img ? `<img src="${IMG_CARD}${c.img}" title="${esc(c.name)} ${esc(c.title)} · ${d.lb}돌" alt="">` : '<span class="e"></span>';
@@ -1400,7 +1405,7 @@ document.addEventListener('click', e => {
 
 // ---- 원을 눌렀을 때 (구상2)
 function openBpNode(k) {
-  state.bpOpen = k; bpWhtPick = false;
+  state.bpOpen = k; bpWhtPick = false; bpGrnPick = false;
   $('bpModal').hidden = false;
   for (const id of ['bpInhSearch', 'bpFacSearch']) $(id).value = '';
   $('bpInhRes').hidden = true; $('bpFacRes').hidden = true;
@@ -1503,7 +1508,9 @@ function renderBpModal() {
   const pk = sid => (wide ? { pick: true, got: facSet.has(sid === (u && u.uniq) && u.inh ? u.inh : sid) } : {});
   $('bpDeckSkillCount').textContent = list.length ? `${list.length}개` : '';
   $('bpDeckHint').textContent = wide ? '눌러서 완성 된 인자에 추가' : '눌러서 장바구니에 담기/빼기';
-  $('bpDeckSkills').innerHTML = (uq ? `<div class="bp-group">고유 스킬</div>${bpSkillRow(u.uniq, pk(u.uniq))}` : '') +
+  const grnPop = wide && uq && bpGrnPick ? `<div class="grn-pop"><span class="lbl">녹인자로 추가</span>${[1, 2, 3].map(x =>
+      `<button data-grn-set="${x}" class="${n.grn && n.grn.star === x ? 'on' : ''}" title="녹인자 ${x}성">${'★'.repeat(x)}</button>`).join('')}</div>` : '';
+  $('bpDeckSkills').innerHTML = (uq ? `<div class="bp-group">고유 스킬${wide ? ' <span class="muted">눌러서 녹인자 1~3성</span>' : ''}</div>${bpSkillRow(u.uniq, wide ? { pick: true, got: !!n.grn } : {})}${grnPop}` : '') +
     (list.length ? `<div class="bp-group">서포트 카드 (이벤트·힌트)</div>` + list.map(sid => bpSkillRow(sid, {
       src: m.get(sid).map(x => esc(x.card.name) + (x.event ? ' (이벤트)' : ' (힌트)')).join(', '), ...pk(sid) })).join('')
       : '<div class="empty-msg">서포트 카드를 편성하면 획득 가능한 스킬이 모입니다.</div>');
@@ -1523,9 +1530,12 @@ function renderBpModal() {
     const lin = bpLineageInherit(k), from = bpInheritedFrom(k);
     const reds = BP_SLOTS.filter(x => state.bp[x].uma && state.bp[x].red).map(x => ({ from: x, red: state.bp[x].red }));
     const whts = BP_SLOTS.filter(x => state.bp[x].uma && state.bp[x].wht).map(x => ({ from: x, wht: state.bp[x].wht }));
+    const grns = BP_SLOTS.filter(x => state.bp[x].grn && grnSkill(x)).map(x => ({ from: x, star: state.bp[x].grn.star, s: grnSkill(x) }));
     $('bpInhList').innerHTML = (
       (lin.length ? `<div class="bp-group">부모·조부모 계승 스킬 (자동) ${lin.length}개</div>` +
         lin.map(x => bpSkillRow(x.sid, { src: bpWho(x.from), auto: true })).join('') : '') +
+      (grns.length ? `<div class="bp-group">부모·조부모 녹인자 ${grns.length}개</div>` +
+        grns.map(x => `<div class="bp-red-row grn small" title="${esc(x.s.desc)}"><span class="tag">녹인자</span><b>${esc(x.s.name)}</b>${starHtml(x.star)}<span class="src">${bpWho(x.from)}</span></div>`).join('') : '') +
       (whts.length ? `<div class="bp-group">부모·조부모 청인자 ${whts.length}개</div>` +
         whts.map(x => `<div class="bp-red-row wht small"><span class="tag">청인자</span><b>${WHT_NAME[x.wht.stat]}</b>${starHtml(x.wht.star)}<span class="src">${bpWho(x.from)}</span></div>`).join('') : '') +
       (reds.length ? `<div class="bp-group">부모·조부모 적인자 ${reds.length}개</div>` +
@@ -1546,7 +1556,11 @@ function renderBpModal() {
 
   // 오른쪽 칸: 완성 된 인자
   if (wide) {
-    const cnt = n.fac.length + (n.red ? 1 : 0) + (n.wht ? 1 : 0);
+    const cnt = n.fac.length + (n.red ? 1 : 0) + (n.wht ? 1 : 0) + (n.grn ? 1 : 0);
+    const gs = grnSkill(k);
+    const grn = n.grn && gs ? `<div class="bp-red-row grn" title="녹인자 — ${esc(gs.desc)}"><span class="tag">녹인자</span>
+        <b>${esc(gs.name)}</b>${[1, 2, 3].map(x => `<button class="gstar${x <= n.grn.star ? ' on' : ''}" data-grn-set="${x}" title="${x}성">★</button>`).join('')}
+        <button class="act" data-grn-clear="1" title="녹인자 해제">✕</button></div>` : '';
     $('bpFacCount').textContent = cnt ? `${cnt}개` : '';
     const wht = n.wht ? `<div class="bp-red-row wht" title="청인자 — 왼쪽 청인자 칸에서 바꿀 수 있습니다"><span class="tag">청인자</span>
         <b>${WHT_NAME[n.wht.stat]}</b>${starHtml(n.wht.star)}
@@ -1554,8 +1568,8 @@ function renderBpModal() {
     const red = n.red ? `<div class="bp-red-row" title="적인자 — 왼쪽 적성 표시에서 바꿀 수 있습니다"><span class="tag">적인자</span>
         <b>${RED_NAME[n.red.apt]}</b><span class="stars">${'★'.repeat(n.red.star)}<i>${'★'.repeat(3 - n.red.star)}</i></span>
         <button class="act" data-red-clear="1" title="적인자 해제">✕</button></div>` : '';
-    $('bpFacList').innerHTML = wht + red + (n.fac.length ? n.fac.map(sid => bpSkillRow(sid, { removable: true, from: true })).join('')
-      : (red || wht ? '' : '<div class="empty-msg">아직 인자가 없습니다. 왼쪽 적성을 누르면 적인자를 지정할 수 있습니다.</div>'));
+    $('bpFacList').innerHTML = grn + wht + red + (n.fac.length ? n.fac.map(sid => bpSkillRow(sid, { removable: true, from: true })).join('')
+      : (red || wht || grn ? '' : '<div class="empty-msg">아직 인자가 없습니다. 왼쪽 적성을 누르면 적인자를 지정할 수 있습니다.</div>'));
   }
   paintUmaColors();
 }
@@ -1608,7 +1622,10 @@ function bpRedClick(e) {
 $('bpWho').addEventListener('click', bpRedClick);
 $('bpOwnList').addEventListener('click', e => { const t = e.target.closest('[data-skill]'); if (t) toggleCart(Number(t.dataset.skill)); });
 // 청인자 고르기 창 바깥을 누르면 닫는다
-$('bpCard').addEventListener('click', e => { if (bpWhtPick && !e.target.closest('.wht-wrap')) { bpWhtPick = false; renderBpModal(); } });
+$('bpCard').addEventListener('click', e => {
+  if (bpWhtPick && !e.target.closest('.wht-wrap')) { bpWhtPick = false; renderBpModal(); }
+  if (bpGrnPick && !e.target.closest('.grn-pop')) { bpGrnPick = false; renderBpModal(); }
+});
 $('bpDeck').addEventListener('click', e => {
   const slot = e.target.closest('.bp-slot'); if (!slot) return;
   const i = Number(slot.dataset.i), deck = state.bp[state.bpOpen].deck;
@@ -1637,13 +1654,31 @@ $('bpPasteA').addEventListener('click', () => bpPaste('A'));
 $('bpClearDeck').addEventListener('click', () => { state.bp[state.bpOpen].deck = emptyDeck(); onDeckChange(); });
 // 부모·조부모: 왼쪽·가운데 칸의 스킬을 누르면 완성 된 인자에 추가. 육성마: 장바구니 토글
 const bpPickOrCart = sid => (state.bpOpen === 'c' ? toggleCart(sid) : bpAddFac(sid));
-$('bpDeckSkills').addEventListener('click', e => { const t = e.target.closest('[data-skill]'); if (t) bpPickOrCart(Number(t.dataset.skill)); });
+// 녹인자: 별 버튼 = 1~3성 지정, ✕ = 해제
+function bpGrnClick(e) {
+  const k = state.bpOpen; if (!k || k === 'c') return false;
+  const set = e.target.closest('[data-grn-set]'), clr = e.target.closest('[data-grn-clear]');
+  if (!set && !clr) return false;
+  const n = state.bp[k];
+  n.grn = set ? { star: Number(set.dataset.grnSet) } : null;
+  bpGrnPick = false; e.stopPropagation(); save(); renderBp();
+  if (set) toast(`녹인자 ${grnSkill(k) ? grnSkill(k).name : ''} ${'★'.repeat(n.grn.star)}`);
+  return true;
+}
+$('bpDeckSkills').addEventListener('click', e => {
+  if (bpGrnClick(e)) return;
+  const t = e.target.closest('[data-skill]'); if (!t) return;
+  const sid = Number(t.dataset.skill), u = UMA_BY_ID.get(state.bp[state.bpOpen].uma);
+  if (state.bpOpen !== 'c' && u && sid === u.uniq) { bpGrnPick = !bpGrnPick; e.stopPropagation(); renderBpModal(); return; }
+  bpPickOrCart(sid);
+});
 $('bpInhList').addEventListener('click', e => {
   const rm = e.target.closest('[data-rm]');
   if (rm) { const n = state.bp[state.bpOpen]; n.inh = n.inh.filter(x => x !== Number(rm.dataset.rm)); save(); renderBp(); return; }
   const t = e.target.closest('[data-skill]'); if (t) bpPickOrCart(Number(t.dataset.skill));
 });
 $('bpFacList').addEventListener('click', e => {
+  if (bpGrnClick(e)) return;
   if (e.target.closest('[data-red-clear], [data-wht-clear]')) { bpRedClick(e); return; }
   const rm = e.target.closest('[data-rm]');
   if (rm) { const n = state.bp[state.bpOpen]; n.fac = n.fac.filter(x => x !== Number(rm.dataset.rm)); save(); renderBp(); return; }
@@ -1685,7 +1720,7 @@ $('bpReset').addEventListener('click', async e => {
   if (!used) { toast('청사진이 이미 비어 있습니다.'); return; }
   if (!await askConfirm({ title: '청사진을 초기화할까요?', danger: true, ok: '초기화',
     message: '육성마·부모·조부모와 각자의 서포트 카드 편성, 인자가 모두 지워집니다.<br><b>되돌릴 수 없습니다.</b>' })) return;
-  for (const k of BP_KEYS) state.bp[k] = { uma: null, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null };
+  for (const k of BP_KEYS) state.bp[k] = { uma: null, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null };
   closeBpNode(); save(); renderBp(); toast('청사진을 초기화했습니다.');
 });
 
@@ -1801,7 +1836,7 @@ function bpAutoPlanMany(cu, reqs) {
 function bpApplyPlan(plan) {
   const old = state.bp, byUma = new Map();
   for (const k of BP_SLOTS) if (old[k].uma) byUma.set(old[k].uma, old[k]);
-  const fresh = uma => ({ uma, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null });
+  const fresh = uma => ({ uma, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null });
   for (const k of BP_SLOTS) {
     const id = plan.at[k];
     state.bp[k] = id ? (byUma.get(id) ? { ...byUma.get(id), uma: id } : fresh(id)) : fresh(null);
@@ -1975,7 +2010,7 @@ $('presetList').addEventListener('click', async e => {
     if (presetKind === 'deck') state.deck = p.deck.map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null));
     else BP_KEYS.forEach(k => { const n = p.bp[k] || {};
       state.bp[k] = { uma: UMA_BY_ID.has(n.uma) ? n.uma : null, deck: (n.deck || emptyDeck()).map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null)),
-        inh: (n.inh || []).filter(x => SKILLS[x]), fac: (n.fac || []).filter(x => SKILLS[x]), red: n.red || null, wht: n.wht || null }; });
+        inh: (n.inh || []).filter(x => SKILLS[x]), fac: (n.fac || []).filter(x => SKILLS[x]), red: n.red || null, wht: n.wht || null, grn: n.grn || null }; });
     closePresets(); onDeckChange(); toast(`'${p.name}' 불러왔습니다`);
   } else if (ov) {
     const p = list[Number(ov.dataset.over)];
