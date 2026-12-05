@@ -881,7 +881,7 @@ body.at-home .topbar, body.at-home #cartPanel { display: none; }
 /* 캐릭터 그림 전체를 어두운 반투명 막으로 덮어 글자가 묻히지 않게 (그림이 있는 오른쪽 끝까지) */
 .home-art::after { content: ''; position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(90deg, rgba(21,26,38,.78) 0%, rgba(26,36,66,.58) 55%, rgba(36,62,130,.45) 100%);
-  -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+  -webkit-backdrop-filter: blur(0.6px); backdrop-filter: blur(0.6px); }
 .home-art img { position: absolute; bottom: 0; height: 96%; width: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); }
 .home-art img:nth-child(1) { right: 30%; height: 86%; opacity: .85; }
 .home-art img:nth-child(2) { right: 2%; }
