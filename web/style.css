@@ -142,6 +142,8 @@ h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); font-weight: 600;
 .rarity-pill.rare { background: #c98a07; color: #fff; }
 .rarity-pill.unique { background: linear-gradient(90deg, #a855f7, #ec4899); color: #fff; }
 .rarity-pill.inherit { background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe; }
+.rarity-pill.evo { background: linear-gradient(90deg, #f9a8d4, #f472b6); color: #fff; }
+.fchip.inherit.evo { background: linear-gradient(90deg, #fce7f3, #fbcfe8); border-color: #f472b6; color: #9d174d; }
 .bg-unique { background: linear-gradient(90deg, #f3e8ff, #fdf2f8 70%); border: 1px solid #d8b4fe; }
 .bg-unique:hover { background: linear-gradient(90deg, #ead5ff, #fce7f3 70%); }
 .in-cart.bg-unique { box-shadow: 0 0 0 2px var(--accent) inset; }

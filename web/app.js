@@ -33,7 +33,7 @@ function pushMap(m, k, v) { if (!m.has(k)) m.set(k, []); m.get(k).push(v); }
 const saved = (() => { try { return JSON.parse(localStorage.getItem('spk-state') || '{}'); } catch { return {}; } })();
 const emptyDeck = () => [null, null, null, null, null, null];
 const PILL = { rare: '금', normal: '흰', unique: '고유' };
-function rarityPill(s) { return s.kind === 'inherit' ? '<span class="rarity-pill inherit">계승</span>' : `<span class="rarity-pill ${s.rarity}">${PILL[s.rarity] || '흰'}</span>`; }
+function rarityPill(s) { return s.evo ? '<span class="rarity-pill evo" title="계승 원천 우마무스메가 부모일 때 진화">진화</span>' : s.kind === 'inherit' ? '<span class="rarity-pill inherit">계승</span>' : `<span class="rarity-pill ${s.rarity}">${PILL[s.rarity] || '흰'}</span>`; }
 const CAT_LABEL = { acc: '가속', spd: '속도', pas: '패시브' };
 const state = {
   deck: Array.isArray(saved.deck) && saved.deck.length === 6 ? saved.deck : emptyDeck(),
@@ -482,6 +482,7 @@ const SKILL_OK = new Map();
 let SKILL_UMAS = null;
 function skillOk(sid) {
   if (state.server === 'jp') return true;
+  if (SKILLS[sid] && SKILLS[sid].evo) return skillOk(SKILLS[sid].evo);
   if (SKILL_OK.has(sid)) return SKILL_OK.get(sid);
   if (!SKILL_UMAS) {
     SKILL_UMAS = new Map();
@@ -519,10 +520,10 @@ function renderCart() {
         title="${esc(x.card.name)} ${esc(x.card.title)} — 클릭하면 ③ 인자작 편성의 빈 슬롯에 추가">
         ${x.card.img ? `<img src="${IMG_CARD}${x.card.img}" alt="" loading="lazy">` : ''}
         <span class="r">${x.card.rarity}</span>${esc(x.card.name)}${x.event ? '<span class="ev">이벤트</span>' : ''}</span>`).join('')
-      : s.kind === 'inherit' && INH_SOURCES.get(sid) ? INH_SOURCES.get(sid).map(u => {
+      : s.kind === 'inherit' && INH_SOURCES.get(s.evo || sid) ? INH_SOURCES.get(s.evo || sid).map(u => {
           const at = BP_SLOTS.filter(k => state.bp[k].uma === u.id).map(k => BP_NAME[k]);
           return `<span class="src-uma place" data-place="${u.id}" data-skill="${sid}" title="클릭해서 ④ 청사진의 부모·조부모 자리에 배치">
-            ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}<span class="lbl">계승 원천</span>${esc(u.name)}
+            ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}<span class="lbl">${s.evo ? '부모로 두면 진화' : '계승 원천'}</span>${esc(u.name)}
             <span class="muted">${esc(u.title)}</span><span class="go">${at.length ? `청사진 ${at.join('·')}` : '청사진에 배치 ›'}</span></span>`;
         }).join('')
       : s.owner ? `<span class="src-uma" title="${s.kind === 'inherit' ? '이 우마무스메를 계승하면 얻는 스킬' : '이 우마무스메의 고유 스킬'}">
@@ -1302,9 +1303,10 @@ function bpBox(k, b) {
   // 계승 스킬: 이 우마무스메의 것 + (부모라면) 같은 가지 조부모의 것
   const inhChip = (key, own) => {
     const uu = UMA_BY_ID.get(state.bp[key].uma);
-    const s = uu && uu.inh && SKILLS[uu.inh]; if (!s) return '';
-    const g = gains.get(uu.inh);
-    return `<span class="fchip inherit" title="${esc(BP_NAME[key])} ${esc(uu.name)}의 계승 스킬 — ${esc(s.desc)}">${own ? '' : `<i>${esc(uu.name)}</i> `}${esc(s.name)}${g !== undefined ? ` <b>${fmt(g)}</b>` : ''}</span>`;
+    const sid = uu && uu.inh && bpInhSid(uu.inh, key === 'p1' || key === 'p2');
+    const s = sid && SKILLS[sid]; if (!s) return '';
+    const g = gains.get(sid);
+    return `<span class="fchip inherit${s.evo ? ' evo' : ''}" title="${esc(BP_NAME[key])} ${esc(uu.name)}의 계승 스킬${s.evo ? ' (부모라서 진화)' : ''} — ${esc(s.desc)}">${own ? '' : `<i>${esc(uu.name)}</i> `}${esc(s.name)}${g !== undefined ? ` <b>${fmt(g)}</b>` : ''}</span>`;
   };
   const inhOwn = inhChip(k, true);
   const inhGp = (BP_PARENTS[k] || []).map(x => inhChip(x, false)).join('');
@@ -1419,15 +1421,17 @@ function bpInheritedFrom(k) {
   return out;
 }
 
-/** 이 우마무스메 계보(부모·조부모 전부)의 계승 스킬 — 육성마 인자로 자동 포함 */
+/** 이 우마무스메 계보(부모·조부모 전부)의 계승 스킬 — 육성마 인자로 자동 포함.
+ *  진화 계승 스킬은 계승 원천 우마무스메가 직계 부모일 때 진화형으로 바뀐다 */
+const bpInhSid = (sid, direct) => (direct && SKILLS[sid] && SKILLS[SKILLS[sid].evoTo] ? SKILLS[sid].evoTo : sid);
 function bpLineageInherit(k) {
   const out = [];
-  const walk = key => { for (const p of BP_PARENTS[key] || []) {
+  const walk = (key, depth) => { for (const p of BP_PARENTS[key] || []) {
     const u = UMA_BY_ID.get(state.bp[p].uma);
-    if (u && u.inh && SKILLS[u.inh]) out.push({ sid: u.inh, from: p });
-    walk(p);
+    if (u && u.inh && SKILLS[u.inh]) out.push({ sid: bpInhSid(u.inh, depth === 1), from: p });
+    walk(p, depth + 1);
   } };
-  walk(k);
+  walk(k, 1);
   return out;
 }
 const bpWho = key => `${BP_NAME[key]}${UMA_BY_ID.get(state.bp[key].uma) ? ' · ' + esc(UMA_BY_ID.get(state.bp[key].uma).name) : ''}`;
