@@ -878,6 +878,10 @@ body.at-home .topbar, body.at-home #cartPanel { display: none; }
   background: radial-gradient(120% 140% at 100% 0%, #2f6fed 0%, #1d2a4d 45%, #151a26 100%); box-shadow: 0 24px 60px -30px rgba(21, 26, 38, .8); }
 .home-art { position: absolute; right: -10px; bottom: -6px; height: 100%; width: 52%; pointer-events: none;
   display: flex; align-items: flex-end; justify-content: flex-end; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
+/* 캐릭터 그림 전체를 어두운 반투명 막으로 덮어 글자가 묻히지 않게 (그림이 있는 오른쪽 끝까지) */
+.home-art::after { content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, rgba(21,26,38,.78) 0%, rgba(26,36,66,.58) 55%, rgba(36,62,130,.45) 100%);
+  -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
 .home-art img { position: absolute; bottom: 0; height: 96%; width: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); }
 .home-art img:nth-child(1) { right: 30%; height: 86%; opacity: .85; }
 .home-art img:nth-child(2) { right: 2%; }
