@@ -42,7 +42,8 @@ const state = {
   style: saved.style || 2,
   server: ['kr', 'jp'].includes(saved.server) ? saved.server : 'kr',   // 한섭 / 일섭
   cart: Array.isArray(saved.cart) ? saved.cart : [],
-  tab: ['deck', 'race', 'compare', 'bp'].includes(saved.tab) ? saved.tab : 'deck',
+  tab: 'home',   // 접속하면 항상 메인 화면부터. 마지막으로 쓴 탭은 lastTab에 둔다('이어서 하기')
+  lastTab: ['deck', 'race', 'compare', 'bp'].includes(saved.tab) ? saved.tab : 'deck',
   cat: 'acc',
   shown: PAGE,
   preview: null,   // 랭킹에서 마우스를 올린 스킬
@@ -79,7 +80,7 @@ const krOk = rel => isKr(rel) || isKrSoon(rel);
 const umaServerOk = u => state.server === 'jp' || krOk(u.release);
 function save() {
   localStorage.setItem('spk-state', JSON.stringify({
-    deck: state.deck, deckB: state.deckB, courseId: state.courseId, style: state.style, server: state.server, cart: state.cart, tab: state.tab,
+    deck: state.deck, deckB: state.deckB, courseId: state.courseId, style: state.style, server: state.server, cart: state.cart, tab: state.lastTab,
     bp: state.bp,
   }));
 }
@@ -223,17 +224,167 @@ function onCourseChange() {
 }
 
 // ---------------------------------------------------------------- 탭
-const TAB_EL = { deck: ['tabDeck', 'cartSlotDeck'], race: ['tabRace', 'cartSlotRace'], compare: ['tabCompare', 'cartSlotCompare'], bp: ['tabBp', 'cartSlotBp'] };
+const TAB_EL = { home: ['tabHome', null], deck: ['tabDeck', 'cartSlotDeck'], race: ['tabRace', 'cartSlotRace'], compare: ['tabCompare', 'cartSlotCompare'], bp: ['tabBp', 'cartSlotBp'] };
+const TAB_TITLE = { deck: '① 서포트 카드 편성', race: '② 마신표', compare: '③ 인자작 편성', bp: '④ 청사진' };
 function setTab(tab) {
-  state.tab = tab; save();
+  state.tab = tab;
+  if (tab !== 'home') state.lastTab = tab;
+  save();
   for (const [t, [el]] of Object.entries(TAB_EL)) $(el).hidden = t !== tab;
+  document.body.classList.toggle('at-home', tab === 'home');     // 메인 화면에서는 상단 바를 숨긴다
   document.querySelectorAll('#mainTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tab));
+  if (tab === 'home') { renderHome(); window.scrollTo(0, 0); return; }
   $(TAB_EL[tab][1]).appendChild($('cartPanel'));
   if (tab === 'race') renderCourse();
   if (tab === 'compare') renderCompare();
   if (tab === 'bp') renderBp();
 }
 $('mainTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.v); });
+$('brandHome').addEventListener('click', () => setTab('home'));
+
+// ---------------------------------------------------------------- 메인 화면
+let homeArtDone = false;
+function renderHome() {
+  $('homeContinue').innerHTML = `이어서 하기 <b>${TAB_TITLE[state.lastTab]}</b> →`;
+  document.querySelectorAll('#segServerHome button').forEach(b => b.classList.toggle('on', b.dataset.v === state.server));
+  const cards = (window.CARDS || []).filter(serverOk).length, umas = (window.UMAS || []).filter(umaServerOk).length;
+  const nSk = Object.values(SKILLS).filter(s => s.kind !== 'card').length;
+  $('homeStats').innerHTML = [[cards, '서포트 카드'], [umas, '육성 우마무스메'], [nSk, '스킬'], [(window.COURSES || []).length, '코스']]
+    .map(([n, t]) => `<div><b>${n.toLocaleString()}</b><span>${t}</span></div>`).join('');
+  if (!homeArtDone) {   // 출시된 우마무스메 중 무작위로 몇 명을 배경에
+    const pool = (window.UMAS || []).filter(u => u.img && umaServerOk(u));
+    const pick = [];
+    while (pick.length < 2 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    $('homeArt').innerHTML = pick.map((u, i) => `<img src="${IMG_ROOT}${u.img}" alt="">`).join('');
+    homeArtDone = true;
+  }
+}
+$('homeContinue').addEventListener('click', () => setTab(state.lastTab));
+document.querySelector('.home-grid').addEventListener('click', e => { const c = e.target.closest('[data-go]'); if (c) setTab(c.dataset.go); });
+// ---------------------------------------------------------------- 튜토리얼 (스포트라이트 투어)
+// 각 단계: 어느 탭에서, 어떤 요소를 짚고, 무슨 말을 할지. sel 이 없으면 화면 가운데 안내창만.
+const TOUR = [
+  { tab: 'home', title: '서폿카 편성기에 오신 걸 환영해요 👋',
+    body: '서포트 카드 편성부터 스킬 마신 계산, 인자 계승 청사진까지 한곳에서 해결하는 도우미예요.<br>1분이면 주요 기능을 모두 둘러볼 수 있어요. <b>→ / Enter</b> 로 넘기고 <b>Esc</b> 로 언제든 닫을 수 있어요.' },
+  { tab: 'home', sel: '.home-grid', title: '네 가지 도구',
+    body: '① 편성 → ② 마신표 → ③ 비교 편성 → ④ 청사진 순서로 쓰면 자연스러워요. 카드를 누르면 바로 그 화면으로 이동해요.' },
+  { tab: 'home', sel: '#segServerHome', title: '기준 서버',
+    body: '<b>한섭</b>은 일섭 출시일 + 1년 4개월로 계산한 출시분만, <b>일섭</b>은 전체 카드·우마무스메·스킬을 보여 줘요.' },
+  { tab: 'deck', sel: '#mainTabs', title: '상단 탭',
+    body: '메인 화면 밖에서는 이 탭으로 도구를 오가요. 편성·장바구니 등 작업 내용은 자동 저장돼요.' },
+  { tab: 'deck', sel: '.topbar .controls', title: '코스와 각질',
+    body: '경기장·노면·거리·각질을 고르면 모든 탭의 스킬 이득(마신)이 이 조건으로 다시 계산돼요.' },
+  { tab: 'deck', sel: '#slots', title: '서포트 카드 6장 편성',
+    body: '빈 칸을 눌러 카드를 고르세요. 넣은 카드를 누르면 돌파 단계와 상세 정보를 바꿀 수 있어요.' },
+  { tab: 'deck', sel: '#totals', title: '편성 합계',
+    body: '편성한 카드의 트레이닝 효과·우정 보너스 등 수치 합계를 한눈에 보여 줘요.' },
+  { tab: 'deck', sel: '#deckSkillPanel', title: '편성으로 얻는 스킬',
+    body: '카드가 주는 힌트·이벤트 스킬을 마신 이득 순으로 정리해요. 스킬을 누르면 <b>장바구니</b>에 담겨요.' },
+  { tab: 'deck', sel: '#cartPanel', title: '스킬 장바구니',
+    body: '모든 탭에서 같이 쓰는 장바구니예요. 원하는 스킬을 모아 두면 합계 마신과 함께, 그 스킬을 주는 카드·계승 원천을 추천해 줘요.' },
+  { tab: 'race', sel: '#coursePanel', title: '② 마신표 — 코스 정보',
+    body: '고른 코스의 지도와 구간(코너·직선·오르막 등)을 보여 줘요. 스킬이 어디서 발동하는지 가늠할 때 써요.' },
+  { tab: 'race', sel: '#rankTabs', title: '코스별 스킬 마신 순위',
+    body: '아래 목록은 레이스 시뮬레이션으로 계산한 스킬별 기대 이득(마신)이에요. 종류·레어도·이름으로 거르고, 눌러서 장바구니에 담을 수 있어요.' },
+  { tab: 'compare', sel: '#deckBPanel', title: '③ 인자작 편성 — 비교 편성',
+    body: '두 번째 편성을 만들어 1번 편성과 견줘요. <b>1번 편성 복사</b> 후 몇 장만 바꿔 보는 식으로 쓰면 편해요.' },
+  { tab: 'compare', sel: '#cmpPanel', title: '두 편성의 스킬 비교',
+    body: '어느 편성에만 있는 스킬, 둘 다 있는 스킬을 마신과 함께 나란히 보여 줘요.' },
+  { tab: 'bp', sel: '#bpStage', title: '④ 청사진 — 계승 가계도',
+    body: '육성할 우마무스메와 부모·조부모 6명을 배치해요. 박스를 누르면 우마무스메·편성·인자(청·적·녹·흰)를 고르는 상세 창이 열려요.' },
+  { tab: 'bp', sel: '#bpAff', title: '상성',
+    body: '배치한 우마무스메끼리의 상성 점수와 등급(◎/○/△)을 실시간으로 계산해요.' },
+  { tab: 'bp', sel: '#bpCartBtn', title: '장바구니와 🧩 자동 배치',
+    body: '장바구니를 펼쳐 계승 원천 스킬을 담고 <b>🧩 자동 배치</b>를 누르면, 상성이 가장 높은 조합으로 부모·조부모를 채워 줘요.' },
+  { tab: 'bp', sel: '#bpPresetBtn', title: '저장 · 이미지',
+    body: '청사진을 이름 붙여 저장·불러오거나, 옆 버튼으로 화면을 PNG 이미지로 저장할 수 있어요.' },
+  { tab: 'bp', sel: '#brandHome', title: '메인 화면으로',
+    body: '왼쪽 위 <b>서폿카 편성기</b> 글자를 누르면 언제든 메인 화면으로 돌아와요. 튜토리얼도 메인 화면에서 다시 볼 수 있어요. 즐거운 육성 되세요! 🏇' },
+];
+const tour = { i: -1, back: null, el: null };
+function tourStart() {
+  tour.back = state.lastTab;     // 투어가 탭을 옮겨 다녀도 '이어서 하기'는 원래대로
+  localStorage.setItem('tourSeen', '1'); $('tourNew').hidden = true;
+  if (!tour.el) {
+    const el = document.createElement('div');
+    el.className = 'tour'; el.hidden = true;
+    el.innerHTML = `<div class="tour-block"></div><div class="tour-hole"></div>
+      <div class="tour-pop" role="dialog" aria-live="polite"><div class="tour-bar"><i></i></div><div class="tour-step"></div><h3></h3><p></p>
+        <div class="tour-nav"><button class="ghost small" data-t="skip">건너뛰기</button>
+          <button class="ghost small" data-t="prev">← 이전</button><button class="small" data-t="next">다음 →</button></div></div>`;
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-t]');
+      if (b) ({ skip: tourEnd, prev: () => tourGo(tour.i - 1), next: () => tourGo(tour.i + 1) })[b.dataset.t]();
+    });
+    document.body.appendChild(el); tour.el = el;
+  }
+  tour.el.hidden = false; document.body.classList.add('touring');
+  tourGo(0);
+}
+function tourEnd() {
+  if (!tour.el || tour.el.hidden) return;
+  tour.el.hidden = true; tour.i = -1; document.body.classList.remove('touring');
+  state.lastTab = tour.back;
+  setTab('home');
+}
+function tourGo(i) {
+  if (i < 0) return;
+  if (i >= TOUR.length) return tourEnd();
+  tour.i = i;
+  const st = TOUR[i], pop = tour.el.querySelector('.tour-pop');
+  if (state.tab !== st.tab) setTab(st.tab);
+  pop.querySelector('.tour-step').textContent = `${i + 1} / ${TOUR.length}`;
+  pop.querySelector('h3').textContent = st.title;
+  pop.querySelector('p').innerHTML = st.body;
+  pop.querySelector('.tour-bar i').style.width = ((i + 1) / TOUR.length * 100) + '%';
+  pop.querySelector('[data-t="prev"]').disabled = i === 0;
+  pop.querySelector('[data-t="next"]').textContent = i === TOUR.length - 1 ? '마치기 ✓' : '다음 →';
+  const t = st.sel && document.querySelector(st.sel);
+  if (t && t.getBoundingClientRect().height > 0)    // 화면보다 큰 요소는 위쪽부터 보이게
+    t.scrollIntoView({ block: t.offsetHeight > innerHeight * 0.7 ? 'start' : 'center', inline: 'nearest' });
+  tourPlace();
+  pop.querySelector('[data-t="next"]').focus({ preventScroll: true });
+}
+function tourPlace() {
+  if (tour.i < 0) return;
+  const st = TOUR[tour.i], hole = tour.el.querySelector('.tour-hole'), pop = tour.el.querySelector('.tour-pop');
+  const t = st.sel && document.querySelector(st.sel);
+  const r = t && t.getBoundingClientRect();
+  const vw = innerWidth, vh = innerHeight, pad = 6, gap = 12;
+  if (!r || !r.width) {          // 짚을 요소가 없으면 화면 가운데
+    hole.classList.add('none');
+    pop.style.left = Math.max(8, (vw - pop.offsetWidth) / 2) + 'px';
+    pop.style.top = Math.max(8, (vh - pop.offsetHeight) / 2) + 'px';
+    return;
+  }
+  hole.classList.remove('none');
+  const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
+  const w = Math.min(vw - 4, r.right + pad) - x, h = Math.min(vh - 4, r.bottom + pad) - y;
+  Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let top;
+  if (y + h + gap + ph <= vh - 8) top = y + h + gap;          // 아래
+  else if (y - gap - ph >= 8) top = y - gap - ph;             // 위
+  else top = Math.max(8, vh - ph - 12);                       // 둘 다 안 되면 화면 아래쪽에 겹쳐서
+  const left = Math.min(Math.max(8, x + w / 2 - pw / 2), vw - pw - 8);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+window.addEventListener('resize', tourPlace);
+window.addEventListener('scroll', tourPlace, { passive: true });
+document.addEventListener('keydown', e => {
+  if (tour.i < 0) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); tourEnd(); }
+  else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); tourGo(tour.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourGo(tour.i - 1); }
+}, true);
+$('btnTour').addEventListener('click', tourStart);
+$('tourNew').hidden = !!localStorage.getItem('tourSeen');
+
+$('segServerHome').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === state.server) return;
+  $('segServer').querySelector(`[data-v="${b.dataset.v}"]`).click();
+  homeArtDone = false; renderHome();
+});
 
 // ---------------------------------------------------------------- ① 편성
 const SLOTS_EL = { A: 'slots', B: 'slotsB' };

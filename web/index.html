@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">서폿카 편성기</div>
+  <button class="brand" id="brandHome" title="메인 화면으로">서폿카 편성기</button>
   <nav class="main-tabs" id="mainTabs">
     <button data-v="deck">① 서포트 카드 편성</button>
     <button data-v="race">② 마신표</button>
@@ -31,6 +31,37 @@
     </div>
   </div>
 </header>
+
+<!-- 메인 화면 (접속하면 여기서 시작, 상단 바 숨김) -->
+<main class="home" id="tabHome" hidden>
+  <section class="home-hero">
+    <div class="home-art" id="homeArt" aria-hidden="true"></div>
+    <div class="home-copy">
+      <span class="home-kicker">우마무스메 서포트 카드 · 계승 편성 도우미</span>
+      <h1>서폿카 편성기</h1>
+      <p>코스별 레이스 시뮬레이션으로 스킬 가치를 마신으로 비교하고,<br>서포트 카드 편성부터 계승 청사진까지 한 곳에서 짭니다.</p>
+      <div class="home-cta">
+        <button class="home-go" id="homeContinue"></button>
+        <button class="home-tour" id="btnTour" title="화면 곳곳을 짚어 가며 사용법을 알려 드립니다">📘 사용법 둘러보기<i class="new-dot" id="tourNew">처음이라면!</i></button>
+        <div class="home-srv">기준 서버
+          <div class="seg" id="segServerHome"><button data-v="kr">한섭</button><button data-v="jp">일섭</button></div>
+        </div>
+      </div>
+      <div class="home-stats" id="homeStats"></div>
+    </div>
+  </section>
+  <section class="home-grid">
+    <button class="home-card" data-go="deck"><span class="no">①</span><b>서포트 카드 편성</b>
+      <span>카드 6장을 편성하면 총 스탯과 얻을 수 있는 스킬, 스킬별 마신을 바로 보여 줍니다. 편성을 이름 붙여 저장할 수 있어요.</span></button>
+    <button class="home-card" data-go="race"><span class="no">②</span><b>마신표</b>
+      <span>경기장·거리·각질을 고르면 모든 스킬의 마신 순위와 발동 위치를 코스 그림 위에 보여 줍니다.</span></button>
+    <button class="home-card" data-go="compare"><span class="no">③</span><b>인자작 편성</b>
+      <span>메인 편성과 인자작 편성을 나란히 비교하고, 장바구니에 담은 스킬을 많이 주는 카드를 추천합니다.</span></button>
+    <button class="home-card" data-go="bp"><span class="no">④</span><b>청사진</b>
+      <span>육성마·부모·조부모 계보를 짜고 상성, 계승·진화 스킬, 적·청·녹인자를 관리합니다. 계승 원천 자동 배치도 돼요.</span></button>
+  </section>
+  <p class="home-foot">한섭 출시 시점은 일섭 출시일 + 476일로 추정합니다 · 마신 = 기준 우마무스메 500회 레이스 평균 · 상단 바의 <b>서폿카 편성기</b>를 누르면 언제든 이 화면으로 돌아옵니다</p>
+</main>
 
 <!-- ① 서포트 카드 편성 탭 -->
 <main class="layout layout-deck" id="tabDeck">
