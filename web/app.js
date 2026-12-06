@@ -1252,9 +1252,9 @@ const STAT_NAME = ['스피드', '스태미나', '파워', '근성', '지능'];
 // 효과 한 덩어리 [목표속도, 현재속도, 가속, 지속, 스퍼트 가속] → 글
 function effOne(e) {
   const [tv, cv, ac, dur, sa] = e;
-  const n = x => +x.toFixed(3);
-  return [tv ? `목표속도 +${n(tv)}` : '', cv ? `현재속도 +${n(cv)}` : '', ac ? `가속 +${n(ac)}` : '',
-    sa ? `스퍼트 가속 +${n(sa)}` : '', dur ? `${dur}s` : ''].filter(Boolean).join(' · ');
+  const n = x => (x < 0 ? '−' : '+') + Math.abs(+x.toFixed(3));   // 음수 = 속도를 떨어트리는 단계(일장일이 등)
+  return [tv ? `목표속도 ${n(tv)}` : '', cv ? `현재속도 ${n(cv)}` : '', ac ? `가속 ${n(ac)}` : '',
+    sa ? `스퍼트 가속 ${n(sa)}` : '', dur ? (dur >= 100 ? '골인까지' : `${dur}s`) : ''].filter(Boolean).join(' · ');
 }
 
 // 이 코스·각질에서 실제로 쓰이는 효과 블록들(발동 순서대로).
