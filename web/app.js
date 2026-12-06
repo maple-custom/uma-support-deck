@@ -529,7 +529,7 @@ function rankingList(cat, forTab = false) {
   const q = $('rankSearch').value.trim();
   const rar = $('rankRarity').value;
   const kind = $('rankKind').value;
-  const onlyOwned = $('chkOwned').checked;
+  const onlyOwned = $('chkOwned').checked, notOwned = $('chkNotOwned').checked;
   const hideDyn = $('chkHideDyn').checked;
   const out = [];
   for (const [sid, g] of gains) {
@@ -539,7 +539,9 @@ function rankingList(cat, forTab = false) {
     if (!q && (s.kind || 'common') !== kind) continue;  // 검색어가 있으면 공용·계승·고유 전체에서 찾음
     if (rar !== 'all' && s.rarity !== rar) continue;
     if (onlyOwned && !owned.has(sid)) continue;
+    if (notOwned && owned.has(sid)) continue;
     if (hideDyn && s.tags.includes('dyn')) continue;
+    if (condSel.size && !(s.tags.includes('dyn') && condWords(s).some(w => condSel.has(w)))) continue;
     if (q && !skillMatches(s, q)) continue;
     out.push({ s, g, owned: owned.has(sid) });
   }
@@ -564,7 +566,7 @@ function renderRanking() {
     const inCart = state.cart.includes(s.id);
     const tags = [
       x.owned ? '<span class="tag owned">편성 보유</span>' : '',
-      s.tags.includes('dyn') ? '<span class="tag dyn">조건부</span>' : '',
+      s.tags.includes('dyn') ? '<span class="tag dyn">조건부</span>' + condTags(s) : '',
       s.tags.includes('inferred') ? '<span class="tag inferred">추정</span>' : '',
       s.tags.includes('nopos') ? '<span class="tag nopos">시점 불명</span>' : '',
       s.tags.includes('twice') ? `<span class="tag twice" title="레이스 중 ${s.times || 2}번 발동 (발동 위치에서 2회째 파랑, 3회째 초록)">${s.times || 2}회 발동</span>` : '',
@@ -572,7 +574,7 @@ function renderRanking() {
     ].join('');
     const eff = effText(s);
     return `<li class="rank-item bg-${s.rarity}${x.owned ? ' owned' : ''}${inCart ? ' in-cart' : ''}" data-skill="${s.id}"
-        title="${esc(s.desc)}${s.cond ? '\n\n조건식: ' + esc(s.cond) : ''}">
+        title="${esc(s.desc)}${s.cond ? '\n\n조건식: ' + esc(s.cond) : ''}${s.dc ? '\n상황 조건: ' + esc(s.dc) : ''}">
       <span class="no">${i + 1}</span>
       ${s.icon ? `<img class="sk-icon" src="${IMG_ROOT}${s.icon}" alt="" loading="lazy">` : '<span></span>'}
       <div class="main">
@@ -611,7 +613,152 @@ $('rankList').addEventListener('mouseover', e => {
   if (sid !== state.preview) { state.preview = sid; renderActRows(); }
 });
 $('rankList').addEventListener('mouseleave', () => { if (state.preview !== null) { state.preview = null; renderActRows(); } });
-['rankSearch', 'rankKind', 'rankRarity', 'chkOwned', 'chkHideDyn'].forEach(id => $(id).addEventListener(id === 'rankSearch' ? 'input' : 'change', () => { state.shown = PAGE; renderRanking(); }));
+['rankSearch', 'rankKind', 'rankRarity'].forEach(id => $(id).addEventListener(id === 'rankSearch' ? 'input' : 'change', () => { state.shown = PAGE; renderRanking(); }));
+
+// ---------------------------------------------------------------- ② 목록 설정(톱니바퀴)
+const RANK_OPTS = ['chkOwned', 'chkNotOwned', 'chkHideDyn', 'chkDetail'];
+const condSel = new Set();   // 조건 필터: 고른 수식어(전방·추월 등)
+try {
+  const o = JSON.parse(localStorage.getItem('spk-rankopt') || '{}');
+  RANK_OPTS.forEach(id => { $(id).checked = !!o[id]; });
+  (o.cond || []).forEach(w => condSel.add(w));
+} catch (e) { /* 무시 */ }
+function saveRankOpt() {
+  localStorage.setItem('spk-rankopt', JSON.stringify({ ...Object.fromEntries(RANK_OPTS.map(k => [k, $(k).checked])), cond: [...condSel] }));
+}
+function rankOptDot() {   // 걸러 내는 설정이 켜져 있으면 톱니바퀴에 점 표시
+  $('rankOptDot').hidden = !(['chkOwned', 'chkNotOwned', 'chkHideDyn'].some(id => $(id).checked) || condSel.size);
+}
+const RANK_WORDS = ['선두', '전방', '중위권 이내', '중위권', '중위권 이후', '2위 이후', '후방'];
+function renderCondChips() {
+  // 수식어마다 지금 고른 코스·각질·스킬 종류(공용·계승·고유)에서 해당하는 스킬 수(가속·속도·패시브 합계)
+  const cnt = {}, kind = $('rankKind').value;
+  for (const [sid] of currentGains()) {
+    const s = SKILLS[sid];
+    if (s && s.cat && s.tags.includes('dyn') && skillOk(sid) && (s.kind || 'common') === kind) for (const w of condWords(s)) cnt[w] = (cnt[w] || 0) + 1;
+  }
+  const chip = w => `<button class="cond-chip${condSel.has(w) ? ' on' : ''}${cnt[w] ? '' : ' zero'}" data-w="${w}">${w}<i>${cnt[w] || 0}</i></button>`;
+  $('condChips').innerHTML = `<div class="grp"><span>순위</span>${RANK_WORDS.map(chip).join('')}</div>
+    <div class="grp"><span>상황</span>${[...new Set(COND_WORDS.map(x => x[1]))].map(chip).join('')}</div>`;
+  $('condSelClear').hidden = !condSel.size;
+}
+$('condChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-w]'); if (!b) return;
+  const w = b.dataset.w;
+  if (condSel.has(w)) condSel.delete(w); else condSel.add(w);
+  if (condSel.size && $('chkHideDyn').checked) $('chkHideDyn').checked = false;   // 조건부를 숨기면 필터 결과가 비므로 끈다
+  saveRankOpt(); rankOptDot(); renderCondChips();
+  state.shown = PAGE; renderRanking();
+});
+$('condSelClear').addEventListener('click', () => { condSel.clear(); saveRankOpt(); rankOptDot(); renderCondChips(); state.shown = PAGE; renderRanking(); });
+rankOptDot();
+$('rankOptPop').addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'chkOwned' && e.target.checked) $('chkNotOwned').checked = false;     // 보유만 ↔ 미보유만은 하나만
+  if (id === 'chkNotOwned' && e.target.checked) $('chkOwned').checked = false;
+  if (id === 'chkHideDyn' && e.target.checked && condSel.size) { condSel.clear(); renderCondChips(); }   // 조건부 숨기기 ↔ 조건 필터
+  saveRankOpt();
+  rankOptDot();
+  state.shown = PAGE; renderRanking();
+});
+$('btnRankOpt').addEventListener('click', e => {
+  e.stopPropagation();
+  const open = $('rankOptPop').hidden;
+  $('rankOptPop').hidden = !open; $('btnRankOpt').setAttribute('aria-expanded', open);
+  // 톱니바퀴가 왼쪽에 있으면(좁은 화면에서 줄바꿈) 오른쪽으로, 아니면 왼쪽으로 펼친다
+  if (open) { $('rankOptPop').classList.toggle('to-right', $('btnRankOpt').getBoundingClientRect().right < 330); renderCondChips(); }
+});
+document.addEventListener('click', e => {
+  // 칩을 누르면 칩 목록을 다시 그려 눌린 요소가 문서에서 빠지므로, 클릭 경로로 바깥 클릭인지 본다
+  if (!$('rankOptPop').hidden && !e.composedPath().some(n => n.classList && n.classList.contains('rank-opt'))) { $('rankOptPop').hidden = true; $('btnRankOpt').setAttribute('aria-expanded', false); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rankOptPop').hidden) { $('rankOptPop').hidden = true; } });
+
+// ---------------------------------------------------------------- ② 상황 조건 요약(조건부 옆 한 단어 / 상세: 9인·12인 순위)
+// order: 등수, order_rate: 기준 등수 = 반올림(출전 수 × 비율 ÷ 100)과 비교 (예: order_rate 30~40 → 9인 3~4위(2.7→3, 3.6→4), 12인 4~5위),
+// order_rate_inXX_continue: 계속 상위 XX% 이내, order_rate_outXX_continue: 계속 상위 XX% 밖
+function rankRange(terms, N) {
+  let lo = 1, hi = N, any = false;
+  for (const [v, op, x] of terms) {
+    let a = 1, b = N;
+    if (v === 'order') {
+      if (op === '==') a = b = x; else if (op === '>=') a = x; else if (op === '>') a = x + 1; else if (op === '<=') b = x; else if (op === '<') b = x - 1; else continue;
+    } else if (v === 'order_rate') {
+      const r = Math.round(N * x / 100 + 1e-9);
+      if (op === '>=') a = r; else if (op === '>') a = r + 1; else if (op === '<=') b = r; else if (op === '<') b = r - 1; else continue;
+    } else {
+      const m = v.match(/^order_rate_(in|out)(\d+)_continue$/);
+      if (!m || x !== 1) continue;
+      const r = Math.round(N * Number(m[2]) / 100 + 1e-9);
+      if (m[1] === 'in') b = r; else a = r + 1;
+    }
+    any = true; lo = Math.max(lo, Math.max(1, a)); hi = Math.min(hi, Math.min(N, b));
+  }
+  return any ? [lo, hi] : null;
+}
+const COND_WORDS = [   // 순위 외 상황 조건 → 한 단어 (앞에 있을수록 먼저, 최대 2개)
+  [/^(is_overtake|overtake_target_time|change_order_onetime|change_order_up_\w+|order_up_\w+|is_behind_in)$/, '추월'],
+  [/^compete_fight_count$/, '추월 경쟁'],                                // 追い比べ: 최종 직선에서 나란히 다툼
+  [/^blocked_side_continuetime$/, '경합'],                               // 옆에 붙어 달림(競り合い) = 스킬 설명의 '경합'
+  [/^(infront_near_lane_time|blocked_front\w*)$/, '막힘'],               // 앞이 막힘
+  [/^(near_count|is_surrounded|behind_near_lane_time\w*)$/, '혼잡'],
+  [/^(bashin_diff_\w+|distance_diff_\w+)$/, '거리차'],
+  [/^temptation_count$/, '흥분'],
+  [/^(activate_count_\w+|is_activate_other_skill_detail|is_activate_any_skill|is_used_skill_id)$/, '스킬 연계'],
+  [/^popularity$/, '인기'],
+  [/^hp_per$/, '체력'],
+  [/^(is_badstart|is_goodstart)$/, '출발'],
+  [/^(lane_type|is_move_lane)$/, '진로'],
+  [/^base_(speed|stamina|power|guts|wiz)$/, '스탯'],
+  [/^ground_condition$/, '마장'],
+  [/^weather$/, '날씨'],
+  [/^season$/, '계절'],
+];
+const COND_INFO = new Map();
+function condInfo(s) {
+  if (COND_INFO.has(s.id)) return COND_INFO.get(s.id);
+  const parse = txt => (txt || '').split(/\s*[\/@]\s*/).filter(Boolean).map(b => b.split('&').map(t => {
+    const m = t.trim().match(/^([a-z_0-9]+)\s*(==|>=|<=|!=|>|<)\s*(-?\d+)/);
+    return m ? [m[1], m[2], Number(m[3])] : null;
+  }).filter(Boolean));
+  // dc: 위치 계산에서 빠진 상황 조건(고유 스킬의 전제 조건, 시뮬레이터 데이터의 상황 조건, 추월 경쟁) → 발동 분기마다 함께 만족
+  const bc = parse(s.cond), bd = parse(s.dc);
+  const brs = !bd.length ? bc : (bc.length ? bc : [[]]).flatMap(x => bd.map(y => [...x, ...y]));
+  const rr = N => {
+    // 분기(/ 또는 @)마다 순위 구간을 구해 겹치거나 맞닿은 구간은 하나로 합친다
+    const rs = brs.map(b => rankRange(b, N)).filter(r => r && r[0] <= r[1]).sort((x, y) => x[0] - y[0]);
+    const m = [];
+    for (const r of rs) { const t = m[m.length - 1]; if (t && r[0] <= t[1] + 1) t[1] = Math.max(t[1], r[1]); else m.push([...r]); }
+    return m;
+  };
+  const r9 = rr(9), r12 = rr(12);
+  let word = '';
+  if (r9.length) {
+    const lo = Math.min(...r9.map(r => r[0])), hi = Math.max(...r9.map(r => r[1]));
+    // 9인 기준: 1위만 선두 · 5위 안쪽 전방(상위 50% = 반올림 4.5 → 5위) · 1위부터 그보다 넓으면 중위권 이내
+    //           꼴찌까지: 2위부터 '2위 이후' · 3~5위부터 '중위권 이후' · 6위부터 후방 · 5위 안쪽이면 전방 · 나머지 중위권
+    word = hi === 1 ? '선두' : lo === 1 ? (hi <= 5 ? '전방' : hi < 9 ? '중위권 이내' : '')
+      : hi === 9 ? (lo === 2 ? '2위 이후' : lo <= 5 ? '중위권 이후' : '후방') : hi <= 5 ? '전방' : '중위권';
+  }
+  const vars = new Set(brs.flat().map(t => t[0]));
+  const extra = COND_WORDS.filter(([re]) => [...vars].some(v => re.test(v))).slice(0, 2).map(x => x[1]);
+  const out = { word, extra, r9, r12 };
+  COND_INFO.set(s.id, out);
+  return out;
+}
+const condWords = s => { const c = condInfo(s); return c.word ? [c.word, ...c.extra] : c.extra; };
+const fmtRanks = rs => rs.map(([a, b]) => a === b ? `${a}위` : `${a}~${b}위`).join(' 또는 ');
+function condTags(s) {
+  const c = condInfo(s);
+  let h = '';
+  if (c.r9.length && (c.word || $('chkDetail').checked)) {
+    h += $('chkDetail').checked
+      ? `<span class="tag rank-cond" title="순위 조건 (출전 9인 / 12인 기준)">9인 ${fmtRanks(c.r9)} · 12인 ${fmtRanks(c.r12)}</span>`
+      : `<span class="tag rank-cond">${c.word}</span>`;
+  }
+  for (const x of c.extra) h += `<span class="tag rank-cond">${x}</span>`;
+  return h;
+}
 
 // ---------------------------------------------------------------- ③ 장바구니
 function toggleCart(sid) {

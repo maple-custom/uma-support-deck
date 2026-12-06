@@ -127,8 +127,21 @@
         <select id="rankRarity">
           <option value="all">전체 등급</option><option value="rare">레어(금)</option><option value="normal">일반(흰)</option>
         </select>
-        <label class="chk"><input type="checkbox" id="chkOwned"> 편성 보유만</label>
-        <label class="chk"><input type="checkbox" id="chkHideDyn"> 조건부 숨기기</label>
+        <div class="rank-opt">
+          <button class="gear-btn" id="btnRankOpt" title="목록 설정" aria-haspopup="true" aria-expanded="false">⚙<i class="dot" id="rankOptDot" hidden></i></button>
+          <div class="rank-opt-pop" id="rankOptPop" hidden>
+            <div class="opt-head">목록 설정</div>
+            <label class="opt"><input type="checkbox" id="chkOwned"><span><b>편성 보유만</b><small>지금 편성에서 얻을 수 있는 스킬만</small></span></label>
+            <label class="opt"><input type="checkbox" id="chkNotOwned"><span><b>편성 미보유만</b><small>편성에 없는 스킬만</small></span></label>
+            <label class="opt"><input type="checkbox" id="chkHideDyn"><span><b>조건부 숨기기</b><small>순위·추월 등 상황 조건이 붙은 스킬 빼기</small></span></label>
+            <hr>
+            <label class="opt"><input type="checkbox" id="chkDetail"><span><b>상세옵션 보기</b><small>순위 조건을 9인 / 12인 기준 등수로 표시</small></span></label>
+            <hr>
+            <div class="opt-sub"><b>조건 필터</b><small>고른 수식어가 붙은 조건부 스킬만 (여러 개 고르면 하나라도 해당)</small>
+              <button class="link-btn" id="condSelClear" hidden>모두 해제</button></div>
+            <div class="cond-chips" id="condChips"></div>
+          </div>
+        </div>
       </div>
       <div class="legend">
         <span class="tag owned">편성 보유</span> 지금 편성에서 얻을 수 있음 ·
