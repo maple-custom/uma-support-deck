@@ -249,6 +249,7 @@ h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); font-weight: 600;
 .act-row .at .info .w3 { font-style: normal; color: #15803d; margin-left: 8px; font-weight: 600; }
 .tag.spurt { background: #fce7f3; color: #be185d; }
 .tag.twice { background: #dbeafe; color: #1d4ed8; }
+.tag.delay { background: #fee2e2; color: #b91c1c; font-weight: 600; }
 .act-row .grid-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #eef0f4; }
 .act-row .none { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--muted); }
 .cart-item .ci-head { display: flex; align-items: flex-start; gap: 6px; }

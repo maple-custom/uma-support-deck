@@ -571,6 +571,7 @@ function renderRanking() {
       s.tags.includes('nopos') ? '<span class="tag nopos">시점 불명</span>' : '',
       s.tags.includes('twice') ? `<span class="tag twice" title="레이스 중 ${s.times || 2}번 발동 (발동 위치에서 2회째 파랑, 3회째 초록)">${s.times || 2}회 발동</span>` : '',
       (s.sa || (s.fx && s.fx.some(f => f[4]))) ? '<span class="tag spurt" title="전력 스퍼트 중 가속도 상승(뻗어 나간다)">전력 스퍼트</span>' : '',
+      lateDelayTag(s),
     ].join('');
     const eff = effText(s);
     return `<li class="rank-item bg-${s.rarity}${x.owned ? ' owned' : ''}${inCart ? ' in-cart' : ''}" data-skill="${s.id}"
@@ -1243,7 +1244,7 @@ function loadPos(cid) {
   const sc = document.createElement('script');
   sc.id = 'pos-' + cid;
   sc.src = `data/pos/${cid}.js`;
-  sc.onload = () => { if (state.courseId === cid) renderActRows(); };
+  sc.onload = () => { if (state.courseId === cid) { renderActRows(); if (!$('tabRace').hidden) renderRanking(); } };   // 지연발동 표시도 발동 위치를 쓴다
   document.head.appendChild(sc);
 }
 // 초록 패시브 능력치 [스피드, 스태미나, 파워, 근성, 지능]
@@ -1286,6 +1287,22 @@ function effText(s) {
   if (s.cat === 'pas') return s.pas.map((v, i) => v ? `${STAT_NAME[i]} ${v > 0 ? '+' : ''}${v}` : '').filter(Boolean).join(' · ') + ' (상시)';
   // 여러 번 발동하는 스킬은 효과도 발동 순서대로 ' / '로 이어서
   return skillBlocks(s).map(effOne).join(' / ') || effOne([s.tv, s.cv, s.ac, s.dur, s.sa || 0]);
+}
+
+// 가속 스킬이 늘 같은 지점에서 발동(위치가 한 점)하는데 그 지점이 종반 시작(코스 2/3)보다 뒤면 'n m 지연발동'.
+// 가속은 종반 진입 직후(전력 스퍼트 시작)에 써야 가장 이득이 크므로 얼마나 늦게 터지는지를 보여 준다. 무작위 발동은 표시하지 않는다.
+function lateDelayTag(s) {
+  // 이 코스에서 실제로 쓰이는 첫 발동 블록이 가속이어야 한다(스칼렛 릴리의 고양처럼 가속 블록은 '충동' 발동이 필요해 못 쓰고
+  // 남은 300m 속도 블록만 발동하는 스킬은 제외)
+  if (s.cat !== 'acc') return '';
+  const b0 = skillBlocks(s)[0];
+  if (!b0 || !(b0[2] > 0 || b0[4] > 0)) return '';
+  const p = skillPos(s.id);
+  if (!p || p.length !== 1 || p[0][0] !== p[0][1]) return '';
+  const D = courseById.get(state.courseId).dist, late = D * 2 / 3;
+  const m = Math.round(p[0][0] - late);
+  if (m < 10) return '';
+  return `<span class="tag delay" title="종반 시작(${Math.round(late)}m)보다 ${m}m 뒤인 ${p[0][0]}m 지점에서 발동">${m}m 지연발동</span>`;
 }
 
 function skillPos(sid, nth = 1) {
