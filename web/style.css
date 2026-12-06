@@ -978,3 +978,13 @@ html { scroll-padding-top: 64px; }   /* 상단 바(sticky)에 가리지 않게 *
 .cond-chip:hover { border-color: #e0a640; }
 .cond-chip.on { background: #e08a00; border-color: #e08a00; color: #fff; }
 .cond-chip.zero:not(.on) { opacity: .45; }
+
+/* ---------- ④ 청사진: 부모·조부모 드래그 앤 드롭 */
+#bpNodes .bp-node.filled:not(.c) .circ { cursor: grab; touch-action: none; }
+body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select: none; }
+.bp-node.dragging { opacity: .35; }
+.bp-node.drop-on .ring { outline: 3px dashed var(--accent); outline-offset: 4px; animation: none; transform: scale(1.06); }
+.bp-box.drop-on { outline: 3px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
+.bp-drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 14px 30px -8px rgba(21,26,38,.55); border: 3px solid #fff; }
+.bp-drag-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }

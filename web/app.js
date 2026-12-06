@@ -1639,8 +1639,66 @@ function bpBox(k, b) {
   </div>`;
 }
 
+// ---- 드래그 앤 드롭: 부모·조부모 원(캐릭터 그림)을 끌어 다른 자리(원 또는 박스)에 놓으면 두 자리를 통째로 맞바꾼다
+// (우마무스메·편성·인자·녹인자 모두 함께). 빈 자리에 놓으면 그 자리로 옮긴다. 육성마 자리는 대상이 아니다.
+let bpDrag = null, bpDragJustEnded = false;
+function bpDropTarget(x, y, from) {
+  const el = document.elementFromPoint(x, y);
+  const t = el && el.closest('#bpNodes [data-node]');
+  const k = t && t.dataset.node;
+  return k && BP_SLOTS.includes(k) && k !== from ? k : null;
+}
+function bpDragMark(k) {
+  document.querySelectorAll('#bpNodes .drop-on').forEach(n => n.classList.remove('drop-on'));
+  if (k) document.querySelectorAll(`#bpNodes [data-node="${k}"]`).forEach(n => n.classList.add('drop-on'));
+}
+$('bpNodes').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const node = e.target.closest('.bp-node.filled'); if (!node) return;
+  const k = node.dataset.node; if (!BP_SLOTS.includes(k)) return;
+  bpDrag = { from: k, x: e.clientX, y: e.clientY, id: e.pointerId, on: false, ghost: null, node };
+});
+window.addEventListener('pointermove', e => {
+  if (!bpDrag || e.pointerId !== bpDrag.id) return;
+  if (!bpDrag.on) {
+    if (Math.hypot(e.clientX - bpDrag.x, e.clientY - bpDrag.y) < 6) return;   // 살짝 움직인 클릭은 그대로 클릭
+    bpDrag.on = true;
+    const circ = bpDrag.node.querySelector('.circ'), r = circ.getBoundingClientRect();
+    const g = bpDrag.ghost = circ.cloneNode(true);
+    g.className = 'bp-drag-ghost';
+    Object.assign(g.style, { width: r.width + 'px', height: r.height + 'px' });
+    bpDrag.dx = r.width / 2; bpDrag.dy = r.height / 2;
+    document.body.appendChild(g);
+    bpDrag.node.classList.add('dragging');
+    document.body.classList.add('bp-dragging');
+  }
+  bpDrag.ghost.style.transform = `translate(${e.clientX - bpDrag.dx}px, ${e.clientY - bpDrag.dy}px) scale(1.06)`;
+  bpDragMark(bpDropTarget(e.clientX, e.clientY, bpDrag.from));
+  e.preventDefault();
+});
+function bpDragEnd(e, cancel) {
+  if (!bpDrag || (e && e.pointerId !== bpDrag.id)) return;
+  const d = bpDrag; bpDrag = null;
+  if (!d.on) return;
+  bpDragJustEnded = true; setTimeout(() => { bpDragJustEnded = false; }, 0);   // 놓는 순간의 click으로 상세가 열리지 않게
+  d.ghost.remove(); d.node.classList.remove('dragging'); document.body.classList.remove('bp-dragging');
+  const to = !cancel && e ? bpDropTarget(e.clientX, e.clientY, d.from) : null;
+  bpDragMark(null);
+  if (!to) return;
+  const a = state.bp[d.from], b = state.bp[to];
+  state.bp[d.from] = b; state.bp[to] = a;
+  save(); renderBp(); renderCart();
+  const ua = UMA_BY_ID.get(a.uma), ub = UMA_BY_ID.get(b.uma);
+  toast(ub ? `${BP_NAME[d.from]} ↔ ${BP_NAME[to]} 자리를 맞바꿨습니다 (${ua.name} ↔ ${ub.name})` : `${ua.name}을(를) ${BP_NAME[to]} 자리로 옮겼습니다`);
+}
+window.addEventListener('pointerup', e => bpDragEnd(e, false));
+window.addEventListener('pointercancel', e => bpDragEnd(e, true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && bpDrag && bpDrag.on) bpDragEnd(null, true); });
+$('bpNodes').addEventListener('dragstart', e => { if (e.target.closest('.bp-node')) e.preventDefault(); });   // 그림 기본 끌기 막기
+
 // 빈 원(+)을 누르면 바로 우마무스메 선택, 고른 원·박스를 누르면 상세(구상2)
 $('bpNodes').addEventListener('click', e => {
+  if (bpDragJustEnded) return;
   const t = e.target.closest('[data-node]'); if (!t) return;
   const k = t.dataset.node;
   if (!state.bp[k].uma && t.classList.contains('bp-node')) openUmaPicker(k); else openBpNode(k);
