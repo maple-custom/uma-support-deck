@@ -1812,6 +1812,21 @@ function bpLineageInherit(k) {
   walk(k, 1);
   return out;
 }
+// 같은 스킬을 여러 부모·조부모가 가지고 있으면 한 줄로 합치고 가진 사람을 모두 적는다
+function bpMerge(list) {
+  const m = new Map();
+  for (const x of list) {
+    if (!m.has(x.sid)) m.set(x.sid, { sid: x.sid, from: [] });
+    if (!m.get(x.sid).from.includes(x.from)) m.get(x.sid).from.push(x.from);
+  }
+  return [...m.values()];
+}
+const bpWhoAll = keys => (keys.length > 1 ? `<span class="dup">${keys.length}명</span> ` : '') + keys.map(bpWho).join(', ');
+// 받아올 인자 목록 정렬: 켜면 이 코스·각질의 마신이 높은 순(마신이 없는 스킬은 뒤로)
+let bpInhSort = localStorage.getItem('spk-bpsort') === '1';
+const bpSortG = arr => bpInhSort
+  ? [...arr].sort((a, b) => (currentGains().get(b.sid) ?? -Infinity) - (currentGains().get(a.sid) ?? -Infinity))
+  : arr;
 const bpWho = key => `${BP_NAME[key]}${UMA_BY_ID.get(state.bp[key].uma) ? ' · ' + esc(UMA_BY_ID.get(state.bp[key].uma).name) : ''}`;
 
 function bpSkillRow(sid, { src = '', removable = false, from = false, pick = false, got = false, auto = false } = {}) {
@@ -1897,16 +1912,18 @@ function renderBpModal() {
   $('bpQuick').hidden = isParent;
   $('bpQuick').innerHTML = quick.length ? `<span class="k">장바구니에서 빠른 추가</span>${quick.join('')}${cartAdd.length > 1 ? '<button data-addall="1">장바구니 전부</button>' : ''}`
     : '<span class="k">장바구니에 스킬을 담아두면 여기서 바로 추가할 수 있습니다.</span>';
-  const manual = n.inh.length ? `<div class="bp-group">직접 추가 ${n.inh.length}개</div>` + n.inh.map(sid => bpSkillRow(sid, { removable: true, ...pk(sid) })).join('') : '';
+  const inhSorted = sids => bpSortG(sids.map(sid => ({ sid }))).map(x => x.sid);
+  const manual = n.inh.length ? `<div class="bp-group">직접 추가 ${n.inh.length}개</div>` + inhSorted(n.inh).map(sid => bpSkillRow(sid, { removable: true, ...pk(sid) })).join('') : '';
+  const sortBtn = `<button class="bp-sort${bpInhSort ? ' on' : ''}" data-bp-sort="1" title="${bpInhSort ? '눌러서 원래 순서로' : '눌러서 마신이 높은 순서로 정렬'}">마신순 ${bpInhSort ? '✓' : '↓'}</button>`;
   if (k === 'c') {
-    $('bpInhHead').innerHTML = '인자로 받아올 스킬 <span class="muted">부모·조부모 계승·인자 + 직접 추가</span>';
-    const lin = bpLineageInherit(k), from = bpInheritedFrom(k);
+    $('bpInhHead').innerHTML = '인자로 받아올 스킬 <span class="muted">부모·조부모 계승·인자 + 직접 추가</span>' + sortBtn;
+    const lin = bpSortG(bpMerge(bpLineageInherit(k))), from = bpSortG(bpMerge(bpInheritedFrom(k)));
     const reds = BP_SLOTS.filter(x => state.bp[x].uma && state.bp[x].red).map(x => ({ from: x, red: state.bp[x].red }));
     const whts = BP_SLOTS.filter(x => state.bp[x].uma && state.bp[x].wht).map(x => ({ from: x, wht: state.bp[x].wht }));
     const grns = BP_SLOTS.filter(x => state.bp[x].grn && grnSkill(x)).map(x => ({ from: x, star: state.bp[x].grn.star, s: grnSkill(x) }));
     $('bpInhList').innerHTML = (
       (lin.length ? `<div class="bp-group">부모·조부모 계승 스킬 (자동) ${lin.length}개</div>` +
-        lin.map(x => bpSkillRow(x.sid, { src: bpWho(x.from), auto: true })).join('') : '') +
+        lin.map(x => bpSkillRow(x.sid, { src: bpWhoAll(x.from), auto: true })).join('') : '') +
       (grns.length ? `<div class="bp-group">부모·조부모 녹인자 ${grns.length}개</div>` +
         grns.map(x => `<div class="bp-red-row grn small" title="${esc(x.s.desc)}"><span class="tag">녹인자</span><b>${esc(x.s.name)}</b>${starHtml(x.star)}<span class="src">${bpWho(x.from)}</span></div>`).join('') : '') +
       (whts.length ? `<div class="bp-group">부모·조부모 청인자 ${whts.length}개</div>` +
@@ -1914,16 +1931,16 @@ function renderBpModal() {
       (reds.length ? `<div class="bp-group">부모·조부모 적인자 ${reds.length}개</div>` +
         reds.map(x => `<div class="bp-red-row small"><span class="tag">적인자</span><b>${RED_NAME[x.red.apt]}</b><span class="stars">${'★'.repeat(x.red.star)}<i>${'★'.repeat(3 - x.red.star)}</i></span><span class="src">${bpWho(x.from)}</span></div>`).join('') : '') +
       (from.length ? `<div class="bp-group">부모·조부모 완성 인자 ${from.length}개</div>` +
-        from.map(x => bpSkillRow(x.sid, { src: bpWho(x.from), from: true })).join('') : '') + manual) ||
+        from.map(x => bpSkillRow(x.sid, { src: bpWhoAll(x.from), from: true })).join('') : '') + manual) ||
       '<div class="empty-msg">부모·조부모를 고르면 계승 스킬이 자동으로 들어옵니다. 검색하거나 장바구니에서 추가할 수도 있습니다.</div>';
   } else if (isParent) {
-    $('bpInhHead').innerHTML = '계승으로 받아 올 스킬 <span class="muted">조부모의 완성 된 인자</span>';
-    const from = BP_PARENTS[k].flatMap(g => state.bp[g].fac.map(sid => ({ sid, from: g })));
+    $('bpInhHead').innerHTML = '계승으로 받아 올 스킬 <span class="muted">조부모의 완성 된 인자</span>' + sortBtn;
+    const from = bpSortG(bpMerge(BP_PARENTS[k].flatMap(g => state.bp[g].fac.map(sid => ({ sid, from: g })))));
     $('bpInhList').innerHTML = from.length
-      ? from.map(x => bpSkillRow(x.sid, { src: bpWho(x.from), ...pk(x.sid) })).join('')
+      ? from.map(x => bpSkillRow(x.sid, { src: bpWhoAll(x.from), ...pk(x.sid) })).join('')
       : '<div class="empty-msg">조부모의 완성 된 인자가 여기에 모입니다. 조부모 원을 눌러 인자를 채우세요.</div>';
   } else {
-    $('bpInhHead').innerHTML = '계승으로 받아 올 스킬 <span class="muted">검색 · 장바구니에서 추가</span>';
+    $('bpInhHead').innerHTML = '계승으로 받아 올 스킬 <span class="muted">검색 · 장바구니에서 추가</span>' + sortBtn;
     $('bpInhList').innerHTML = manual || '<div class="empty-msg">검색하거나 장바구니에서 스킬을 추가하세요.</div>';
   }
 
@@ -2044,6 +2061,12 @@ $('bpDeckSkills').addEventListener('click', e => {
   const sid = Number(t.dataset.skill), u = UMA_BY_ID.get(state.bp[state.bpOpen].uma);
   if (state.bpOpen !== 'c' && u && sid === u.uniq) { bpGrnPick = !bpGrnPick; e.stopPropagation(); renderBpModal(); return; }
   bpPickOrCart(sid);
+});
+$('bpInhHead').addEventListener('click', e => {
+  if (!e.target.closest('[data-bp-sort]')) return;
+  bpInhSort = !bpInhSort;
+  localStorage.setItem('spk-bpsort', bpInhSort ? '1' : '0');
+  renderBpModal();
 });
 $('bpInhList').addEventListener('click', e => {
   const rm = e.target.closest('[data-rm]');

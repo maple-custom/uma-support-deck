@@ -988,3 +988,10 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .bp-drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; border-radius: 50%; overflow: hidden;
   box-shadow: 0 14px 30px -8px rgba(21,26,38,.55); border: 3px solid #fff; }
 .bp-drag-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+/* 청사진: 받아올 인자 마신순 정렬 버튼 · 여러 명이 가진 스킬 표시 */
+.bp-sort { margin-left: auto; font: inherit; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+.bp-sort:hover { border-color: var(--accent); color: var(--accent); }
+.bp-sort.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.bp-sk .src .dup { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 999px;
+  background: var(--gold-soft); color: var(--gold); margin-right: 2px; }
