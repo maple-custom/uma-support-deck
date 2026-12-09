@@ -257,9 +257,12 @@
       <div class="bp-list" id="bpInhList"></div>
     </div>
     <div class="bp-col" id="bpFacCol" hidden>
-      <div class="bp-sub-head">완성 된 인자 <span class="muted" id="bpFacCount"></span></div>
+      <div class="bp-sub-head">완성 된 인자 <span class="muted" id="bpFacCount"></span>
+        <button class="bp-scan-btn" id="bpScanBtn" title="게임의 «우마무스메 상세 › 계승» 화면 캡처에서 인자를 읽어 넣습니다 (이미지를 이 창에 끌어다 놓거나 Ctrl+V로 붙여넣어도 됩니다)">📷 스크린샷으로 불러오기</button>
+        <input type="file" id="bpScanFile" accept="image/*" hidden>
+      </div>
       <div class="bp-inh-tools">
-        <input type="search" id="bpFacSearch" placeholder="스킬 이름 검색해서 추가">
+        <input type="search" id="bpFacSearch" placeholder="스킬·히든·시나리오 인자 검색해서 추가">
         <div class="bp-search-res" id="bpFacRes" hidden></div>
       </div>
       <div class="bp-hint">왼쪽 두 칸의 스킬을 누르면 여기에 추가됩니다.</div>
@@ -282,6 +285,23 @@
     </div>
     <div class="bp-slot-desc" id="bpSlotDesc"></div>
     <div class="bp-slot-tree" id="bpSlotBody"></div>
+  </div>
+</div>
+
+<!-- ④ 청사진: 인자 스크린샷 인식 결과 확인 -->
+<div class="modal" id="scanModal" hidden>
+  <div class="scan-box">
+    <div class="modal-head">
+      <h2>스크린샷 인자 인식</h2>
+      <button class="ghost" id="scanClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="scan-status" id="scanStatus"></div>
+    <div class="scan-body" id="scanBody"></div>
+    <div class="scan-actions">
+      <span class="muted">적용하면 고른 자리의 캐릭터·적·청·녹인자와 완성 된 인자(스킬)를 이 내용으로 바꿉니다.</span>
+      <button class="ghost" id="scanCancel">취소</button>
+      <button class="primary" id="scanApply" disabled>적용</button>
+    </div>
   </div>
 </div>
 
@@ -379,6 +399,7 @@
 <script src="data/umas.js"></script>
 <script src="data/uma_colors.js"></script>
 <script src="data/relations.js"></script>
+<script src="factor_scan.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

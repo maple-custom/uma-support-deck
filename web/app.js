@@ -95,6 +95,44 @@ const redText = r => `${RED_NAME[r.apt]} ${'★'.repeat(r.star)}`;
 const WHT_NAME = { speed: '스피드', stamina: '스태미나', power: '파워', guts: '근성', wit: '지능' };
 const whtText = w => `${WHT_NAME[w.stat]} ${'★'.repeat(w.star)}`;
 const starHtml = n => `<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+// 스킬이 아닌 흰 인자: 히든 인자·유전자·각성(kind 'hid')과 시나리오 인자(kind 'scen').
+// 마신 계산·계승 스킬 목록에는 쓰지 않고, 완성 된 인자 창의 검색이나 스크린샷 인식으로만 넣는다.
+// 출처: 디시 우마무스메 갤 「히든인자 총정리」(2026.11) · 나무위키 계승 문서의 시나리오 인자 일람
+const EXT_FAC = (() => {
+  const out = [];
+  const add = (kind, grp, list) => { for (const [name, desc] of list) out.push({ key: kind + ':' + name, kind, grp, name, desc }); };
+  add('hid', '유전자', ['잔디', '더트', '단거리', '마일', '중거리', '장거리', '도주', '선행', '선입', '추입'].map(a =>
+    [`${a} 유전자`, `${a} 적성 랭크 상승 · 부모·조부모 적인자 별 6개 이상부터 확률 획득(12개 이상 확정)`]));
+  add('hid', '각성', [['시계(우) 방향 각성', '시계(우) 방향○ 획득 · 시계 방향 레이스 6승 이상'], ['반시계(좌) 방향 각성', '반시계(좌) 방향○ 획득 · 반시계 방향 레이스 6승 이상'],
+    ...['봄', '여름', '가을', '겨울'].map(t => [`${t} 각성`, `${t} 우마무스메○ 획득 · ${t} 레이스 6승 이상`]),
+    ...['스피드', '스태미나', '파워', '근성', '지능'].map(t => [`${t} 각성`, `${t} 상승 · ${t} 훈련 12회 이상 성공`])]);
+  add('hid', '히든 인자', [
+    ['연전연승', '2회 이상 연속 출주한 뒤 승리'], ['동쪽의 영웅', '동일본(도쿄·나카야마) G1 7승 이상'], ['서쪽의 영웅', '서일본(교토·한신) G1 7승 이상'],
+    ['여행자', '서로 다른 경기장 7곳 이상에서 출주'], ['모든 거리 제패', '단거리·마일·중거리·장거리 G1 각 1승 이상'],
+    ['퍼펙트 크라운', '사츠키상·일본 더비·국화상과 각 트라이얼 레이스 우승'], ['퍼펙트 티아라', '벚꽃상·오크스·추화상과 각 트라이얼 레이스 우승'],
+    ['신문 배달원', '교토·고베·츄니치·도쿄 신문배 모두 우승'], ['새해 목표는', '나카야마 금배 또는 교토 금배 우승'],
+    ['SSS', '서머 스프린트 시리즈 대상 레이스 3승 이상'], ['SMS', '서머 마일 시리즈 대상 레이스 3승 이상'], ['S2000', '서머 2000 시리즈 대상 레이스 3승 이상'],
+    ['별님에게 소원을', '별자리 이름이 들어간 대상 레이스 3승 이상'], ['주얼리', '보석 이름이 들어간 대상 레이스 3승 이상'],
+    ['아가씨', '단아한 발걸음 + 품행방정 습득'], ['태양계', '이름에 ○가 들어간 스킬을 정확히 8개 습득'], ['노 브레이크', '내리막 관련 스킬 3개 이상 습득'],
+    ['쌩쌩', "이름에 '風'이 들어간 스킬 2개 이상 습득"], ['반짝반짝', "이름에 '光'·'電'이 들어간 스킬 2개 이상 습득"], ['이판사판', '무모함 + 앞뒤 가리지 않고 습득'],
+    ['산 아가씨', '오르막 관련 스킬 3개 이상 습득'], ['전천후', '맑은 날○·흐린 날○·비 오는 날○·눈 오는 날○ 모두 습득'],
+    ['능숙한 플래너', "이름에 'プラン'이 들어간 스킬 3개 이상 습득"], ['책략가', "이름에 '策'이 들어간 스킬 2개 이상 습득"],
+    ['우마무스메여, 큰 뜻을 품어라', "이름에 '志'가 들어간 스킬 3개 이상 습득"], ['뛰어난 폐활량', "이름에 '呼吸'·'息'이 들어간 스킬 3개 이상 습득"],
+    ['동분서주', '경기장 패시브 스킬 3개 이상을 ◎로 습득'], ['뜻을 잇는 자', '계승 고유 스킬 3개 이상 습득'], ['무기력', '디버프 패시브 스킬을 가진 채 육성 완료'],
+    ['건투', '조건 미정(근소한 차이로 여러 번 승리로 추정)'], ['실전 단련형', '조건 미정(연속 출주 관련으로 추정)'], ['이도류', '잔디·더트 적성 모두 A 이상'],
+    ['포기하지 않는 마음', '조건 미정(실패·패배 뒤 승리 관련으로 추정)'], ['신뢰의 증표', '일반 외출 6회 이상'], ['자유자재', '도주·선행·선입·추입 적성 모두 A 이상'],
+    ['SMILE', '단거리·마일·중거리·장거리 적성 모두 A 이상'], ['재충전', '온천 여행 이벤트 발생'], ['밸런스 중시', '5가지 훈련을 각각 1번 이상 성공'],
+    ['반골 정신', '적성 D 이하 종목의 레이스에서 승리'], ['잭팟', '능력치 3개 이상을 정확히 777로'],
+  ].map(([n, d]) => [n, `기초 능력치 상승 · ${d}`]));
+  add('scen', '시나리오 인자', ['URA 시나리오', '아오하루배 시나리오', '클라이맥스 시나리오', '그랜드 라이브 시나리오', '그랜드 마스터즈 시나리오', "L'Arc 시나리오",
+    'U.A.F. 시나리오・스피어', 'U.A.F. 시나리오・파이트', 'U.A.F. 시나리오・프리',
+    ...['당근', '마늘', '감자', '고추', '딸기'].map(t => `풍식제 시나리오・${t}`),
+    ...['SPD', 'STM', 'POW', 'GUTS', 'WIT'].map(t => `메카 우마무스메 시나리오・${t}`),
+    'Legends 시나리오', '무인도 시나리오', '온천향 시나리오', 'Dreams 시나리오', '트레센켄 시나리오'].map(n => [n, '육성 시나리오 인자']));
+  return out;
+})();
+const EXT_BY_KEY = new Map(EXT_FAC.map(x => [x.key, x]));
+const extOk = a => (Array.isArray(a) ? a : []).filter(x => EXT_BY_KEY.has(x));
 let bpWhtPick = false;   // 상세 화면의 청인자 고르기 창이 열려 있는지
 let bpGrnPick = false;   // 상세 화면의 녹인자(고유 스킬 인자) 별 고르기가 열려 있는지
 // 녹인자 = 그 우마무스메 고유 스킬의 인자(1~3성). 노드에는 별 수만 두고 스킬은 그 자리 우마무스메의 고유 스킬
@@ -115,7 +153,7 @@ state.bp = Object.fromEntries(BP_KEYS.map(k => {
     inh: old ? [] : ok(n.inh), fac: old ? ok(n.inh) : ok(n.fac),
     red: n.red && RED_NAME[n.red.apt] && [1, 2, 3].includes(n.red.star) ? { apt: n.red.apt, star: n.red.star } : null,
     wht: n.wht && WHT_NAME[n.wht.stat] && [1, 2, 3].includes(n.wht.star) ? { stat: n.wht.stat, star: n.wht.star } : null,
-    grn: n.grn && [1, 2, 3].includes(n.grn.star) ? { star: n.grn.star } : null }];
+    grn: n.grn && [1, 2, 3].includes(n.grn.star) ? { star: n.grn.star } : null, ext: extOk(n.ext) }];
 }));
 state.bpOpen = null;     // 펼친 원(노드 키)
 state.bpCart = false;    // 장바구니 펼침
@@ -1614,7 +1652,8 @@ function bpBox(k, b) {
   }).join('');
   const redChip = (n.wht && k !== 'c' ? `<span class="fchip wht" title="청인자">${whtText(n.wht)}</span>` : '')
     + (n.red && k !== 'c' ? `<span class="fchip red" title="적인자">${redText(n.red)}</span>` : '')
-    + (n.grn && k !== 'c' && grnSkill(k) ? `<span class="fchip grn" title="녹인자 — ${esc(grnSkill(k).desc)}">${esc(grnSkill(k).name)} ${'★'.repeat(n.grn.star)}</span>` : '');
+    + (n.grn && k !== 'c' && grnSkill(k) ? `<span class="fchip grn" title="녹인자 — ${esc(grnSkill(k).desc)}">${esc(grnSkill(k).name)} ${'★'.repeat(n.grn.star)}</span>` : '')
+    + (k !== 'c' ? n.ext.map(x => { const f = EXT_BY_KEY.get(x); return `<span class="fchip ext ${f.kind}" title="${f.grp} — ${esc(f.desc)}">${esc(f.name)}</span>`; }).join('') : '');
   const cards = n.deck.map(d => {
     const c = d && CARD_BY_ID.get(d.id);
     return c && c.img ? `<img src="${IMG_CARD}${c.img}" title="${esc(c.name)} ${esc(c.title)} · ${d.lb}돌" alt="">` : '<span class="e"></span>';
@@ -1842,6 +1881,13 @@ function bpSkillRow(sid, { src = '', removable = false, from = false, pick = fal
   </div>`;
 }
 
+/** 완성 된 인자 칸의 히든·시나리오 인자 한 줄 (마신 계산 대상 아님) */
+function bpExtRow(key) {
+  const f = EXT_BY_KEY.get(key); if (!f) return '';
+  return `<div class="bp-sk bp-ext ${f.kind}" title="${f.grp} — ${esc(f.desc)}"><span class="ext-ic">${f.kind === 'scen' ? '시' : '히'}</span>
+    <div><span class="ext-tag">${f.grp}</span> <b>${esc(f.name)}</b></div><span class="g"></span>
+    <button class="act" data-rm-ext="${esc(key)}" title="인자에서 빼기">✕</button></div>`;
+}
 function renderBpModal() {
   const k = state.bpOpen; if (!k) return;
   const n = state.bp[k], u = UMA_BY_ID.get(n.uma);
@@ -1946,7 +1992,7 @@ function renderBpModal() {
 
   // 오른쪽 칸: 완성 된 인자
   if (wide) {
-    const cnt = n.fac.length + (n.red ? 1 : 0) + (n.wht ? 1 : 0) + (n.grn ? 1 : 0);
+    const cnt = n.fac.length + n.ext.length + (n.red ? 1 : 0) + (n.wht ? 1 : 0) + (n.grn ? 1 : 0);
     const gs = grnSkill(k);
     const grn = n.grn && gs ? `<div class="bp-red-row grn" title="녹인자 — ${esc(gs.desc)}"><span class="tag">녹인자</span>
         <b>${esc(gs.name)}</b>${[1, 2, 3].map(x => `<button class="gstar${x <= n.grn.star ? ' on' : ''}" data-grn-set="${x}" title="${x}성">★</button>`).join('')}
@@ -1958,8 +2004,9 @@ function renderBpModal() {
     const red = n.red ? `<div class="bp-red-row" title="적인자 — 왼쪽 적성 표시에서 바꿀 수 있습니다"><span class="tag">적인자</span>
         <b>${RED_NAME[n.red.apt]}</b><span class="stars">${'★'.repeat(n.red.star)}<i>${'★'.repeat(3 - n.red.star)}</i></span>
         <button class="act" data-red-clear="1" title="적인자 해제">✕</button></div>` : '';
+    const ext = n.ext.map(bpExtRow).join('');
     $('bpFacList').innerHTML = grn + wht + red + (n.fac.length ? n.fac.map(sid => bpSkillRow(sid, { removable: true, from: true })).join('')
-      : (red || wht || grn ? '' : '<div class="empty-msg">아직 인자가 없습니다. 왼쪽 적성을 누르면 적인자를 지정할 수 있습니다.</div>'));
+      : (red || wht || grn || ext ? '' : '<div class="empty-msg">아직 인자가 없습니다. 왼쪽 적성을 누르면 적인자를 지정할 수 있습니다.</div>')) + ext;
   }
   paintUmaColors();
 }
@@ -2076,6 +2123,8 @@ $('bpInhList').addEventListener('click', e => {
 $('bpFacList').addEventListener('click', e => {
   if (bpGrnClick(e)) return;
   if (e.target.closest('[data-red-clear], [data-wht-clear]')) { bpRedClick(e); return; }
+  const rx = e.target.closest('[data-rm-ext]');
+  if (rx) { const n = state.bp[state.bpOpen]; n.ext = n.ext.filter(x => x !== rx.dataset.rmExt); save(); renderBp(); return; }
   const rm = e.target.closest('[data-rm]');
   if (rm) { const n = state.bp[state.bpOpen]; n.fac = n.fac.filter(x => x !== Number(rm.dataset.rm)); save(); renderBp(); return; }
   const t = e.target.closest('[data-skill]'); if (t) toggleCart(Number(t.dataset.skill));
@@ -2094,14 +2143,21 @@ function bpWireSearch(inputId, resId, field) {
     const gains = currentGains();
     const hits = Object.values(SKILLS).filter(s => s.kind !== 'card' && skillMatches(s, q) && !have.has(s.id))
       .sort((a, b) => (gains.get(b.id) ?? -1) - (gains.get(a.id) ?? -1)).slice(0, 40);
-    box.innerHTML = hits.length ? hits.map(s => `<div class="r" data-add="${s.id}">${rarityPill(s)}<b>${esc(s.name)}</b>
+    // 완성 된 인자 검색에서만 히든·시나리오 인자도 찾는다
+    const ex = field === 'fac' ? EXT_FAC.filter(f => !state.bp[state.bpOpen].ext.includes(f.key) && normQ(f.name).includes(normQ(q))).slice(0, 20) : [];
+    box.innerHTML = hits.length || ex.length ? hits.map(s => `<div class="r" data-add="${s.id}">${rarityPill(s)}<b>${esc(s.name)}</b>
         <span class="muted">${s.owner ? esc(s.owner) + ' · ' : ''}${gains.has(s.id) ? fmt(gains.get(s.id)) + ' 마신' : ''}</span></div>`).join('')
-      : '<div class="r muted">찾는 스킬이 없습니다.</div>';
+        + ex.map(f => `<div class="r" data-add-ext="${esc(f.key)}" title="${esc(f.desc)}"><span class="ext-tag ${f.kind}">${f.grp}</span><b>${esc(f.name)}</b>
+        <span class="muted">마신 계산 대상 아님</span></div>`).join('')
+      : `<div class="r muted">찾는 ${field === 'fac' ? '인자' : '스킬'}가 없습니다.</div>`;
     box.hidden = false;
   });
   box.addEventListener('click', e => {
-    const r = e.target.closest('[data-add]'); if (!r) return;
-    bpAddInh([Number(r.dataset.add)], field);
+    const rx = e.target.closest('[data-add-ext]');
+    if (rx) { const n = state.bp[state.bpOpen]; if (!n.ext.includes(rx.dataset.addExt)) n.ext.push(rx.dataset.addExt); save(); renderBp(); }
+    const r = e.target.closest('[data-add]');
+    if (!r && !rx) return;
+    if (r) bpAddInh([Number(r.dataset.add)], field);
     inp.value = ''; box.hidden = true; inp.focus();
   });
 }
@@ -2112,11 +2168,11 @@ document.addEventListener('click', e => { if (!e.target.closest('.bp-inh-tools')
 // ---- 청사진 초기화
 $('bpReset').addEventListener('click', async e => {
   e.stopPropagation();
-  const used = BP_KEYS.some(k => { const n = state.bp[k]; return n.uma || n.deck.some(Boolean) || n.inh.length || n.fac.length; });
+  const used = BP_KEYS.some(k => { const n = state.bp[k]; return n.uma || n.deck.some(Boolean) || n.inh.length || n.fac.length || n.ext.length; });
   if (!used) { toast('청사진이 이미 비어 있습니다.'); return; }
   if (!await askConfirm({ title: '청사진을 초기화할까요?', danger: true, ok: '초기화',
     message: '육성마·부모·조부모와 각자의 서포트 카드 편성, 인자가 모두 지워집니다.<br><b>되돌릴 수 없습니다.</b>' })) return;
-  for (const k of BP_KEYS) state.bp[k] = { uma: null, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null };
+  for (const k of BP_KEYS) state.bp[k] = { uma: null, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null, ext: [] };
   closeBpNode(); save(); renderBp(); toast('청사진을 초기화했습니다.');
 });
 
@@ -2232,7 +2288,7 @@ function bpAutoPlanMany(cu, reqs) {
 function bpApplyPlan(plan) {
   const old = state.bp, byUma = new Map();
   for (const k of BP_SLOTS) if (old[k].uma) byUma.set(old[k].uma, old[k]);
-  const fresh = uma => ({ uma, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null });
+  const fresh = uma => ({ uma, deck: emptyDeck(), inh: [], fac: [], red: null, wht: null, grn: null, ext: [] });
   for (const k of BP_SLOTS) {
     const id = plan.at[k];
     state.bp[k] = id ? (byUma.get(id) ? { ...byUma.get(id), uma: id } : fresh(id)) : fresh(null);
@@ -2347,7 +2403,8 @@ $('btnUmaClose').addEventListener('click', closeUmaPicker);
 $('umaModal').addEventListener('click', e => { if (e.target.id === 'umaModal') closeUmaPicker(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('presetModal').hidden) closePresets();
+  if (!$('scanModal').hidden) closeScan();
+  else if (!$('presetModal').hidden) closePresets();
   else if (!$('bpSlotModal').hidden) closeSlotPicker();
   else if (!$('umaModal').hidden) closeUmaPicker();
   else if (!$('pickerModal').hidden) return;
@@ -2406,7 +2463,7 @@ $('presetList').addEventListener('click', async e => {
     if (presetKind === 'deck') state.deck = p.deck.map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null));
     else BP_KEYS.forEach(k => { const n = p.bp[k] || {};
       state.bp[k] = { uma: UMA_BY_ID.has(n.uma) ? n.uma : null, deck: (n.deck || emptyDeck()).map(d => (d && CARD_BY_ID.has(d.id) ? { ...d } : null)),
-        inh: (n.inh || []).filter(x => SKILLS[x]), fac: (n.fac || []).filter(x => SKILLS[x]), red: n.red || null, wht: n.wht || null, grn: n.grn || null }; });
+        inh: (n.inh || []).filter(x => SKILLS[x]), fac: (n.fac || []).filter(x => SKILLS[x]), red: n.red || null, wht: n.wht || null, grn: n.grn || null, ext: extOk(n.ext) }; });
     closePresets(); onDeckChange(); toast(`'${p.name}' 불러왔습니다`);
   } else if (ov) {
     const p = list[Number(ov.dataset.over)];
@@ -2513,6 +2570,189 @@ function exportOverview() {
 }
 $('bpShotBtn').addEventListener('click', e => { e.stopPropagation(); exportStage(); });
 $('bpShotOv').addEventListener('click', e => { e.stopPropagation(); exportOverview(); });
+
+// ---------------------------------------------------------------- 청사진: 인자 스크린샷 인식 (factor_scan.js)
+// 게임의 «우마무스메 상세 › 계승» 캡처를 읽어 본인·계승 근원 2명의 인자를 청사진 자리에 넣는다.
+// 자리 고르기: 캡처에 한 명만 있으면 같은 캐릭터가 있는 자리(없으면 지금 연 자리), 여러 명이면
+// 같은 캐릭터가 있는 자리를 먼저 쓰고 나머지는 순서대로(본인 → 연 자리, 계승 근원 → 그 아래 조부모 자리).
+let scanRes = null;
+let scanCands = null;
+function scanCandidates() {
+  if (scanCands) return scanCands;
+  const sk = [], seen = new Set();
+  for (const s of Object.values(SKILLS)) if (s.kind === 'common' && !seen.has(s.name)) { seen.add(s.name); sk.push({ key: s.id, name: s.name }); }
+  const um = (window.UMAS || []).filter(u => u.uniq && SKILLS[u.uniq]).map(u => ({ key: u.id, name: SKILLS[u.uniq].name }));
+  return (scanCands = { sk, um, ext: EXT_FAC.map(f => ({ key: f.key, name: f.name })), wht: Object.entries(WHT_NAME).map(([key, name]) => ({ key, name })),
+    red: Object.entries(RED_NAME).map(([key, name]) => ({ key, name })) });
+}
+function scanTargets(k, umas) {
+  const group = BP_PARENTS[k] ? [k, ...BP_PARENTS[k]] : [k];
+  const same = (slot, u) => u && state.bp[slot].uma === u;
+  if (umas.length === 1) return [group.find(x => same(x, umas[0])) || BP_SLOTS.find(x => same(x, umas[0])) || k];
+  const res = umas.map(() => null), used = new Set();
+  umas.forEach((u, i) => { const m = group.find(x => !used.has(x) && same(x, u)); if (m) { res[i] = m; used.add(m); } });
+  umas.forEach((u, i) => {
+    if (res[i]) return;
+    const m = group[i] && !used.has(group[i]) ? group[i] : group.find(x => !used.has(x));
+    if (m) { res[i] = m; used.add(m); }
+  });
+  return res;
+}
+/** 두 짧은 영문의 다른 정도(0 같음 ~ 1 다름) */
+function levTail(a, b) {
+  if (!a || !b) return 1;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length] / Math.max(a.length, b.length);
+}
+function scanResolve(secs, k) {
+  const C = scanCandidates(), M = FactorScan.bestMatch;
+  const out = secs.map(s => {
+    // 녹인자: 한국어로 읽은 것과 영어로 읽은 것 중 더 잘 맞는 쪽
+    const um = s.grn && [M(s.grn.text, C.um, 0.6), s.grn.alt && M(s.grn.alt, C.um, 0.6)].filter(Boolean).sort((a, b) => b.sim - a.sim)[0];
+    const w = s.wht && M(s.wht.text, C.wht, 0.4), r = s.red && M(s.red.text, C.red, 0.4);
+    const got = new Set();
+    const skills = s.skills.map(x => {
+      // 스킬과 히든·시나리오 인자 이름 중 더 잘 맞는 쪽. 스킬은 0.78 미만이면 버린다(연전연승→완전연소 0.75 같은 오인 방지).
+      // 어느 쪽에도 없는 것(레이스 인자)은 넣지 않는다
+      // 한국어로 읽은 것, 영어로 읽은 것, 둘을 낱말별로 섞은 것(한글 낱말은 한국어, 나머지는 영어: 'Legends 시나리오') 중 가장 잘 맞는 쪽
+      const alt = x.alt ? x.alt.replace(/\$/g, 'S') : '';
+      let mix = '';
+      if (alt) {
+        const kw = x.text.split(' '), aw = alt.split(' ');
+        mix = kw.length === aw.length ? kw.map((w, i) => (/[가-힣]/.test(w) ? w : aw[i])).join(' ') : '';
+      }
+      const two = (cands, a, b) => [x.text, alt, mix].filter(Boolean).map(t => M(t, cands, a, b)).filter(Boolean).sort((p, q) => q.sim - p.sim)[0] || null;
+      const m = two(C.sk, 0.78, 0.65);
+      let e = two(C.ext, 0.72, 0.65);
+      // 'OO 시나리오・SPD'처럼 뒤만 다른 인자: 뒷부분은 영어로 읽은 마지막 낱말과 가장 비슷한 것으로 고른다
+      if (e && alt && e.name.includes('・')) {
+        const head = e.name.split('・')[0], tail = (alt.split(/[\s・·\-]+/).pop() || '').toUpperCase();
+        const sib = C.ext.filter(c => c.name.startsWith(head + '・'));
+        const pick = sib.map(c => ({ c, d: 1 - levTail(c.name.split('・')[1].toUpperCase(), tail) })).sort((p, q) => q.d - p.d)[0];
+        if (pick && pick.d > 0.3) e = { ...e, key: pick.c.key, name: pick.c.name };
+      }
+      const best = m && (!e || m.sim >= e.sim) ? m : e;
+      const dup = best && got.has(best.key);
+      if (best) got.add(best.key);
+      const ok = best && !dup;
+      return { text: x.text, star: x.star, sid: ok && best === m ? best.key : null, ext: ok && best === e ? best.key : null, on: !!ok };
+    });
+    return { uma: um ? um.key : null, grnText: s.grn ? s.grn.text : '',
+      wht: w && s.wht.star ? { stat: w.key, star: s.wht.star } : null,
+      red: r && s.red.star ? { apt: r.key, star: s.red.star } : null,
+      grn: s.grn && s.grn.star ? { star: s.grn.star } : null, skills, target: null };
+  });
+  scanTargets(k, out.map(x => x.uma)).forEach((t, i) => { out[i].target = t; });
+  return out;
+}
+function renderScan() {
+  $('scanBody').innerHTML = scanRes.map((x, i) => {
+    const u = UMA_BY_ID.get(x.uma);
+    const opts = '<option value="">넣지 않음</option>' + BP_SLOTS.map(s => {
+      const cu = UMA_BY_ID.get(state.bp[s].uma);
+      return `<option value="${s}"${x.target === s ? ' selected' : ''}>${BP_NAME[s]}${cu ? ' · ' + esc(cu.name) : ''}</option>`;
+    }).join('');
+    const ok = x.skills.map((s, j) => [s, j]).filter(([s]) => s.sid || s.ext), bad = x.skills.filter(s => !s.sid && !s.ext);
+    return `<div class="scan-sec${x.target ? '' : ' off'}">
+      <div class="scan-sec-head">
+        <div class="scan-who">${u ? `<span class="pic">${umaImg(u)}</span>` : '<span class="pic q">?</span>'}
+          <div><div class="muted">${i === 0 ? '본인' : '계승 근원 ' + i}</div>${u ? `<b>${esc(u.name)}</b> <span class="muted">${esc(u.title)}</span>`
+            : `<b class="err">캐릭터를 알아보지 못함</b> <span class="muted">${esc(x.grnText)}</span>`}</div></div>
+        <label class="scan-target">넣을 자리 <select data-scan-target="${i}">${opts}</select></label>
+      </div>
+      <div class="scan-facs">
+        ${x.wht ? `<span class="sf wht">청인자 ${whtText(x.wht)}</span>` : '<span class="sf miss">청인자 ?</span>'}
+        ${x.red ? `<span class="sf red">적인자 ${redText(x.red)}</span>` : '<span class="sf miss">적인자 ?</span>'}
+        ${x.grn && u ? `<span class="sf grn">녹인자 ${esc(SKILLS[u.uniq].name)} ${'★'.repeat(x.grn.star)}</span>` : ''}
+      </div>
+      <div class="scan-skills">${ok.map(([s, j]) => `<label class="scan-sk"><input type="checkbox" data-scan-sk="${i}:${j}"${s.on ? ' checked' : ''}>
+        ${s.ext ? `<span class="ext-tag ${EXT_BY_KEY.get(s.ext).kind}">${EXT_BY_KEY.get(s.ext).grp}</span>` : ''}<span class="nm" title="${esc(s.sid ? SKILLS[s.sid].name : EXT_BY_KEY.get(s.ext).name)}">${esc(s.sid ? SKILLS[s.sid].name : EXT_BY_KEY.get(s.ext).name)}</span><span class="st">${'★'.repeat(s.star)}</span></label>`).join('') || '<span class="muted">흰 인자 없음</span>'}</div>
+      ${bad.length ? `<div class="scan-skip" title="스킬·히든·시나리오 인자 목록에 없는 이름(레이스 인자 등)은 넣지 않습니다">넣지 않는 인자(레이스) · 읽지 못한 칸 ${bad.length}개: ${bad.map(s => esc(s.text || '?')).join(', ')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+const scanStatus = (t, p) => {
+  $('scanStatus').innerHTML = `<span>${t}</span>` + (p != null ? `<div class="scan-bar"><i style="width:${Math.round(p * 100)}%"></i></div>` : '');
+};
+const SCAN_STEP = { 'loading tesseract core': 'OCR 엔진 불러오는 중', 'initializing tesseract': 'OCR 엔진 준비 중',
+  'loading language traineddata': '한국어 글자 데이터 불러오는 중 (처음 한 번)', 'initializing api': 'OCR 준비 중',
+  'recognizing text': '글자 읽는 중' };
+function loadImageFile(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 열 수 없습니다'));
+    im.src = url;
+  });
+}
+async function scanRun(file) {
+  const k = state.bpOpen;
+  if (!k || k === 'c' || !file || !/^image\//.test(file.type)) return;
+  scanRes = null;
+  $('scanModal').hidden = false; $('scanApply').disabled = true; $('scanBody').innerHTML = '';
+  scanStatus('이미지 여는 중', 0);
+  try {
+    const img = await loadImageFile(file);
+    const raw = await FactorScan.analyze(img, (st, p) => scanStatus(SCAN_STEP[st] || st, p));
+    scanRes = scanResolve(raw.sections, k);
+    const n = scanRes.reduce((a, x) => a + x.skills.filter(s => s.sid).length, 0), ne = scanRes.reduce((a, x) => a + x.skills.filter(s => s.ext).length, 0);
+    scanStatus(`${scanRes.length}명 · 스킬 인자 ${n}개, 히든·시나리오 인자 ${ne}개를 읽었습니다. 넣을 자리와 내용을 확인한 뒤 적용하세요.`);
+    renderScan();
+    $('scanApply').disabled = false;
+  } catch (e) {
+    scanStatus(`<span class="err">${esc(e.message || String(e))}</span>`);
+  }
+}
+const closeScan = () => { $('scanModal').hidden = true; scanRes = null; };
+$('bpScanBtn').addEventListener('click', () => { $('bpScanFile').value = ''; $('bpScanFile').click(); });
+$('bpScanFile').addEventListener('change', e => scanRun(e.target.files[0]));
+// 청사진 상세 창에 이미지를 끌어다 놓거나 붙여넣기(Ctrl+V)해도 인식 (육성마 자리는 인자가 없으므로 제외)
+$('bpCard').addEventListener('dragover', e => { if (state.bpOpen && state.bpOpen !== 'c') e.preventDefault(); });
+$('bpCard').addEventListener('drop', e => {
+  if (!state.bpOpen || state.bpOpen === 'c') return;
+  const f = [...(e.dataTransfer.files || [])].find(x => /^image\//.test(x.type));
+  if (f) { e.preventDefault(); scanRun(f); }
+});
+document.addEventListener('paste', e => {
+  if ($('bpModal').hidden || !state.bpOpen || state.bpOpen === 'c' || !$('scanModal').hidden) return;
+  const it = [...(e.clipboardData && e.clipboardData.items || [])].find(x => /^image\//.test(x.type));
+  if (it) { e.preventDefault(); scanRun(it.getAsFile()); }
+});
+$('scanBody').addEventListener('change', e => {
+  if (!scanRes) return;
+  const t = e.target.closest('[data-scan-target]');
+  if (t) { scanRes[Number(t.dataset.scanTarget)].target = t.value || null; renderScan(); return; }
+  const c = e.target.closest('[data-scan-sk]');
+  if (c) { const [i, j] = c.dataset.scanSk.split(':').map(Number); scanRes[i].skills[j].on = c.checked; }
+});
+$('scanApply').addEventListener('click', () => {
+  if (!scanRes) return;
+  const tg = scanRes.map(x => x.target).filter(Boolean);
+  if (new Set(tg).size !== tg.length) { toast('같은 자리에 두 명을 넣을 수 없습니다. 넣을 자리를 다시 골라 주세요.'); return; }
+  const done = [];
+  for (const x of scanRes) {
+    const t = x.target; if (!t) continue;
+    const n = state.bp[t];
+    if (x.uma && n.uma !== x.uma) {
+      const dup = bpConflict(t, x.uma);
+      if (dup) toast(`${BP_NAME[dup]}에 같은 캐릭터가 있어 ${BP_NAME[t]}의 캐릭터는 바꾸지 않았습니다`);
+      else n.uma = x.uma;
+    }
+    n.fac = x.skills.filter(s => s.on && s.sid).map(s => s.sid);
+    n.ext = x.skills.filter(s => s.on && s.ext).map(s => s.ext);
+    if (x.red) n.red = x.red;
+    if (x.wht) n.wht = x.wht;
+    if (x.grn && n.uma === x.uma) n.grn = x.grn;
+    done.push(BP_NAME[t]);
+  }
+  closeScan(); save(); renderBp();
+  toast(done.length ? `${done.join(', ')}에 인자를 넣었습니다` : '넣을 자리를 고르지 않아 아무것도 바꾸지 않았습니다');
+});
+$('scanClose').addEventListener('click', closeScan);
+$('scanCancel').addEventListener('click', closeScan);
+$('scanModal').addEventListener('click', e => { if (e.target.id === 'scanModal') closeScan(); });
 
 // ---------------------------------------------------------------- 시작
 renderCourseControls();
