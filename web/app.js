@@ -1576,6 +1576,21 @@ function renderBp() {
   fitBpBoxes();
 }
 
+// 청사진 인자 칩의 마신 숫자 켜기/끄기 (끄면 칩이 짧아져 박스에 더 많이 들어간다)
+function bpGainApply() {
+  const off = localStorage.getItem('spk-bpgain') === '0';
+  document.body.classList.toggle('bp-nogain', off);
+  $('bpGainBtn').classList.toggle('off', off);
+  $('bpGainBtn').setAttribute('aria-pressed', String(!off));
+  $('bpGainBtn').title = `인자 칩 옆의 마신 숫자 표시 — 지금 ${off ? '꺼짐' : '켜짐'} (눌러서 ${off ? '켜기' : '끄기'})`;
+}
+$('bpGainBtn').addEventListener('click', e => {
+  e.stopPropagation();   // 펼친 화면이 닫히지 않게
+  localStorage.setItem('spk-bpgain', localStorage.getItem('spk-bpgain') === '0' ? '1' : '0');
+  bpGainApply(); fitBpBoxes();
+});
+bpGainApply();
+
 /** 박스에 다 안 들어가는 스킬 칩은 뒤에서부터 숨기고 '외 총 N개'로 줄인다(인자 줄 먼저, 다음 조부모 계승 줄) */
 function fitBpBoxes() {
   for (const box of document.querySelectorAll('#bpNodes .bp-box:not(.expanded)')) {
