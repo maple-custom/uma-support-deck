@@ -1121,3 +1121,21 @@ body.bp-nogain #bpNodes .fchip > b, body.bp-nogain #bpOvGrid .fchip > b { displa
 .bp-ov-btn.bp-gain-btn.off { background: #fff; border-color: var(--line); color: #9aa3b4; }
 .bp-ov-btn.bp-gain-btn.off:hover { color: var(--accent); }
 .bp-ov-btn.bp-shot-ov { right: calc(1.4% + 4.4cqw + 10px + max(92px, 7.6cqw) + max(86px, 6.6cqw)); }
+
+/* 로고: 편자 아이콘 + 두 줄 이름(트레센 공방 / 서폿카 편성기) */
+.brand { display: flex; align-items: center; gap: 6px; }
+.brand .brand-ic { width: 28px; height: 28px; flex: none; }
+.brand-tx { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.brand-tx b { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+.brand-tx small { font-size: 10.5px; font-weight: 500; opacity: .7; letter-spacing: 0; }
+.home-title { display: flex; align-items: center; gap: 14px; }
+.home-title .home-ic { width: 64px; height: 64px; flex: none; }
+.home-title > span { display: flex; flex-direction: column; }
+.home-title small { font-size: 16px; font-weight: 600; letter-spacing: 0; opacity: .75; margin-top: 4px; }
+@media (max-width: 760px) { .home-title .home-ic { width: 44px; height: 44px; } .home-title small { font-size: 13px; } }
+/* 두 줄 제목이 들어가도 배너 높이가 예전과 같도록 위아래 여백을 줄임 */
+.home-copy h1.home-title { margin: 10px 0 6px; line-height: 1.02; }
+.home-title small { margin-top: 2px; line-height: 1.2; }
+.home-hero { padding-top: 40px; padding-bottom: 36px; }
+/* 이어서 하기 버튼 글자가 길어도(① 서포트 카드 편성) 기준 서버까지 한 줄에 들어가도록 */
+.home-copy { max-width: 640px; }

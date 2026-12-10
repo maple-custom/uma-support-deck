@@ -1,5 +1,5 @@
 'use strict';
-/* 서폿카 편성기 — 데이터: window.COURSES / SKILLS / GAINS / CARDS (build/build_data.py 생성) */
+/* 트레센 공방(서폿카 편성기) — 데이터: window.COURSES / SKILLS / GAINS / CARDS (build/build_data.py 생성) */
 
 const IMG_CARD = '../umamusumedb-main/public/img/cards/';
 const IMG_ROOT = '../umamusumedb-main/public';
@@ -321,7 +321,7 @@ document.querySelector('.home-grid').addEventListener('click', e => { const c = 
 // ---------------------------------------------------------------- 튜토리얼 (스포트라이트 투어)
 // 각 단계: 어느 탭에서, 어떤 요소를 짚고, 무슨 말을 할지. sel 이 없으면 화면 가운데 안내창만.
 const TOUR = [
-  { tab: 'home', title: '서폿카 편성기에 오신 걸 환영해요 👋',
+  { tab: 'home', title: '트레센 공방에 오신 걸 환영해요 👋',
     body: '서포트 카드 편성부터 스킬 마신 계산, 인자 계승 청사진까지 한곳에서 해결하는 도우미예요.<br>1분이면 주요 기능을 모두 둘러볼 수 있어요. <b>→ / Enter</b> 로 넘기고 <b>Esc</b> 로 언제든 닫을 수 있어요.' },
   { tab: 'home', sel: '.home-grid', title: '네 가지 도구',
     body: '① 편성 → ② 마신표 → ③ 비교 편성 → ④ 청사진 순서로 쓰면 자연스러워요. 카드를 누르면 바로 그 화면으로 이동해요.' },
@@ -356,7 +356,7 @@ const TOUR = [
   { tab: 'bp', sel: '#bpPresetBtn', title: '저장 · 이미지',
     body: '청사진을 이름 붙여 저장·불러오거나, 옆 버튼으로 화면을 PNG 이미지로 저장할 수 있어요.' },
   { tab: 'bp', sel: '#brandHome', title: '메인 화면으로',
-    body: '왼쪽 위 <b>서폿카 편성기</b> 글자를 누르면 언제든 메인 화면으로 돌아와요. 튜토리얼도 메인 화면에서 다시 볼 수 있어요. 즐거운 육성 되세요! 🏇' },
+    body: '왼쪽 위 <b>트레센 공방</b> 글자를 누르면 언제든 메인 화면으로 돌아와요. 튜토리얼도 메인 화면에서 다시 볼 수 있어요. 즐거운 육성 되세요! 🏇' },
 ];
 const tour = { i: -1, back: null, el: null };
 function tourStart() {

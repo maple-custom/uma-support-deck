@@ -1,0 +1,138 @@
+/* 트레센 공방 베이지 테마 — index.html에서 이 파일 링크 한 줄을 지우면 원래 파란 색으로 돌아갑니다.
+   크림·베이지 바탕 + 짙은 초록 강조색 + 금색 편자 로고. 스탯·인자 고유색은 그대로 둡니다. */
+:root {
+  --bg: #f4efe4;
+  --panel: #fffdf8;
+  --line: #e7dfcf;
+  --text: #2f2a23;
+  --muted: #80776a;
+  --accent: #2c7656;          /* 짙은 초록 */
+  --accent-soft: #e3efe7;
+}
+body { background: var(--bg); }
+
+/* 상단 바: 밝은 크림 */
+.topbar { background: #fbf8f1; color: var(--text); border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px -8px rgba(90, 70, 40, .35); }
+.brand { color: #4a3a22; }
+.brand-tx b { color: #6b4d1f; }
+.brand-tx small { color: #8a7b62; opacity: 1; }
+.brand:hover { background: #f1eadc; }
+.ctl { color: var(--muted); }
+.ctl select { background: #fff; border-color: var(--line); color: var(--text); }
+.main-tabs { background: #e9e0cd; padding: 3px; gap: 2px; border-radius: 11px; box-shadow: inset 0 1px 2px rgba(90, 70, 40, .18); }
+.main-tabs button { color: #6f6555; }
+.main-tabs button:hover { color: #3a2c17; background: rgba(255, 253, 248, .55); }
+.main-tabs button.on { background: #fffdf8; color: #24563f; box-shadow: 0 1px 4px rgba(90, 70, 40, .25); }
+.seg { border-color: var(--line); background: #fff; }
+.seg button { color: var(--muted); }
+.seg button + button { border-left-color: var(--line); }
+.seg button.on { background: var(--accent); color: #fff; }
+.toast { background: #3d3529; }
+
+/* 홈 화면 큰 배너: 크림·베이지, 글자는 짙은 갈색 */
+.home-hero { color: var(--text); border: 1px solid var(--line);
+  background: radial-gradient(120% 140% at 100% 0%, #e6d5b2 0%, #efe4cf 45%, #f5eee1 100%); box-shadow: 0 20px 44px -32px rgba(90, 70, 40, .5); }
+.home-art::after { background: linear-gradient(90deg, rgba(245,238,225,.82) 0%, rgba(239,228,207,.6) 55%, rgba(230,213,178,.48) 100%); -webkit-backdrop-filter: blur(0.6px); backdrop-filter: blur(0.6px); }
+.home-art img { filter: drop-shadow(0 8px 18px rgba(90, 60, 30, .2)); }
+.home-kicker { color: var(--accent); background: var(--accent-soft); border-color: #cfe2d6; }
+.home-title .t { color: #3a2c17; }
+.home-title small { color: #8a7b62; opacity: 1; }
+.home-copy p { color: #6b6255; }
+.home-go { background: var(--accent); color: #fff; box-shadow: 0 8px 20px -10px rgba(44, 118, 86, .6); }
+.home-go b { color: #fff; }
+.home-srv, .home-stats span { color: var(--muted); }
+.home-tour { color: var(--text); background: #fff; border-color: var(--line); }
+.home-tour:hover { background: #f6f0e4; }
+.home-card:hover { box-shadow: 0 14px 30px -18px rgba(44, 118, 86, .4); }
+.home-card .no { background: var(--accent-soft); }
+
+/* 청사진 판 */
+.bp-stage { background: radial-gradient(#e2d9c8 1px, transparent 1.2px) 0 0 / 22px 22px, #fbf8f1; }
+.bp-tool-btn, .bp-reset-btn { background: #f7f1e5; border-color: var(--line); color: #4f483e; }
+#bpShotBtn { background: #e3efe7; border-color: #cfe2d6; color: #24563f; }
+.bp-ov-btn, .bp-cart-btn { background: #fffdf8; }
+.bp-ov-btn.on { background: #3d3529; border-color: #3d3529; }
+.bp-cart-btn.on span { background: #3d3529; }
+
+/* 강조색 그림자·옅은 테두리 */
+.pick:hover, .bp-slot:hover, .bp-sk:hover { box-shadow: 0 2px 8px rgba(44, 118, 86, .14); }
+.uma-pick:hover, .bp-cart-btn:hover, .bp-ov-btn:hover, .bp-slot-tree .bps:hover { box-shadow: 0 8px 20px -6px rgba(44, 118, 86, .3); }
+.bp-sk.in-cart, .skt-row.on { border-color: #c7ddcf; }
+.skt-open:hover { background: #d6e8dc; }
+
+/* 남은 차가운 회색 바탕·테두리 → 따뜻한 미색 (style.css에서 자동 추출) */
+.slot { border: 1px dashed #dad0bc; background: #fbf9f6; }
+.bg-normal { background: #f9f6f1; border: 1px solid #e9e3d7; }
+.bg-normal:hover { background: #f4efe6; }
+.rarity-pill.normal { border: 1px solid #e2dbcc; }
+.chip.normal { background: #f9f6f1; }
+.tag.inferred { background: #f5f1e8; }
+.cart-item.normal { background: linear-gradient(180deg, #f8f4ee, #fff 60%); }
+.act-row .grid-line { background: #f5f1e8; }
+.mini { background: #f5f1e8; }
+.mini.empty { border: 1px dashed #dad0bc; }
+.pick img { background: #f5f1e8; }
+.bp-stage { background: radial-gradient(circle at 50% 50%, rgba(47, 111, 237, .06), transparent 55%),
+    radial-gradient(#eae5da 1px, transparent 1.2px) 0 0 / 22px 22px,
+    var(--panel); }
+.bp-node:not(.filled) .ring { border: 2px dashed #d9cfbb; }
+.bp-node:not(.filled) .circ { background: #faf8f4; }
+.bp-node:not(.filled) .lbl .role { background: #f1ebdf; }
+.bp-box .bx-head { border-bottom: 1px solid #f5f1e8; }
+.bp-box .fchip { background: #f8f4ee; border: 1px solid #f1ebdf; }
+.bp-box .mini-cards img, .bp-box .mini-cards .e { background: #f8f5ef; }
+.bp-portrait:not(.filled) { border: 2px dashed #d9cfbb; }
+.bp-portrait:not(.filled) .circ { background: #faf8f4; }
+.bp-who .apt span { background: #f7f3ec; }
+.bp-deck-box, .bp-col { background: #faf8f4; }
+#bpDeckSkillCount:not(:empty), #bpFacCount:not(:empty) { background: #f2ede2; }
+.bp-slot { border: 1px dashed #d9cfbb; }
+.bp-sk { border: 1px solid #f2ece1; }
+.bp-sk.from { background: #fcfbf8; }
+#bpFacCol { background: color-mix(in srgb, var(--uc) 6%, #faf8f4); }
+.uma-pick img { background: linear-gradient(180deg, #faf8f4, #f5f1ea); }
+.bp-ov-grid .ov-tree::after { background: linear-gradient(90deg, #e5dfd1, transparent); }
+#bpOwnCol { background: color-mix(in srgb, var(--uc) 6%, #faf8f4); }
+.ps-cards img, .ps-cards i { background: #f8f5ef; }
+.ps-umas .pu { background: #f8f5ef; }
+.bp-slot-desc { background: #faf8f4; }
+.bp-slot-desc .who { background: linear-gradient(135deg, var(--uc, #ddd4c3), var(--uc2, #efe8db)); }
+.bp-slot-tree .branch { background: #fcfaf7; }
+.bp-slot-tree .kids { border-left: 2px dashed #e5ded0; }
+.bp-slot-tree .bps .ph { border: 2px dashed #d9cfbb; }
+.bp-slot-tree .bps.filled .ph { border: 2px solid var(--uc, #ddd4c3); }
+.bp-who .apt.pickable button { background: #f7f3ec; }
+.auto-plan td { border-top: 1px solid var(--line, #efe9dc); }
+.tour-bar { background: #f0eadd; }
+.rank-opt-pop .opt:hover { background: #f8f6f0; }
+.scan-bar { background: #f5f1ea; }
+.scan-who .pic { background: #f7f3ec; }
+.scan-facs .sf.miss { background: #f5f1ea; }
+.skt-src, .skt-sel { background: #fbfaf7; }
+.skt-row .hint button { background: #f7f4ee; }
+
+/* 흰 스킬 줄의 차가운 회색 → 따뜻한 미색 */
+.bg-normal { background: #fffefb; border-color: #e6ddcd; }
+.bg-normal:hover { background: #f8f3ea; }
+.chip.normal { background: #fffefb; }
+.cart-item.normal { background: linear-gradient(180deg, #f5f0e6, #fffdf8 60%); }
+.bp-stage { background: radial-gradient(#e2d9c8 1px, transparent 1.2px) 0 0 / 22px 22px, #fbf8f1; }
+
+/* 상단 바가 원래 폭 안에 들어가도록 살짝 촘촘하게 */
+.topbar { gap: 12px; }
+.main-tabs button { padding: 6px 9px; }
+.controls { gap: 8px; }
+.brand-tx b { font-size: 15px; }
+
+/* 청사진 흰 인자 칩: 카드 바탕과 구별되도록 흰 바탕 + 또렷한 테두리 */
+.bp-box .fchip { background: #f3eee4; border-color: #d6c8ae; }
+
+/* 홈 배너: 상자 아래쪽에서 밝은 크림빛이 퍼지는 느낌 (테두리 색은 그대로).
+   가장자리는 옅은 접지 그림자로 바탕과 구분하고, 빛은 아래 카드들 뒤로 깔림 */
+.home-hero { z-index: 0;
+  box-shadow: 0 1px 2px rgba(90, 65, 30, .16), 0 6px 16px -8px rgba(90, 65, 30, .28),
+              0 30px 50px -18px rgba(255, 236, 180, .95), 0 18px 80px -6px rgba(255, 226, 150, .55); }
+.home-grid { position: relative; z-index: 1; }
+
+/* 메인 화면 바탕만 짙게 */
+body.at-home { background: #e2d6bf; }
