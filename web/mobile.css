@@ -103,3 +103,17 @@
   .main-tabs .long { display: none; }
   .main-tabs .short { display: inline; }
 }
+
+/* 청사진 상세창(원을 눌렀을 때)이 한 줄로 쌓이는 좁은 화면: 창 높이에 맞춰 각 칸이 눌려 서로 겹치던 문제.
+   칸은 내용 높이 그대로 두고 창 전체를 스크롤한다 */
+@media (max-width: 1100px) {
+  .bp-card, .bp-card.wide { align-content: start; grid-auto-rows: auto; overflow-y: auto; overscroll-behavior: contain; }
+  .bp-card > .bp-left, .bp-card > .bp-col { min-height: auto; flex: none; }
+  .bp-left > * { flex-shrink: 0; }
+  .bp-card .bp-col .bp-list { flex: none; overflow: visible; min-height: auto; }
+}
+@media (max-width: 760px) {
+  .bp-card, .bp-card.wide { gap: 10px; }
+  .bp-deck { gap: 5px; }
+  .bp-slot { max-height: none; }
+}
