@@ -127,6 +127,9 @@
         <select id="rankRarity">
           <option value="all">전체 등급</option><option value="rare">레어(금)</option><option value="normal">일반(흰)</option>
         </select>
+        <select id="rankSort" title="정렬 — Pt당 마신은 하위 스킬까지 포함한 필요 스킬 Pt(힌트 할인 전) 100당 마신">
+          <option value="gain">마신순</option><option value="eff">Pt당 마신순</option>
+        </select>
         <div class="rank-opt">
           <button class="gear-btn" id="btnRankOpt" title="목록 설정" aria-haspopup="true" aria-expanded="false">⚙<i class="dot" id="rankOptDot" hidden></i></button>
           <div class="rank-opt-pop" id="rankOptPop" hidden>
@@ -254,6 +257,7 @@
         <div class="bp-search-res" id="bpInhRes" hidden></div>
       </div>
       <div class="bp-quick" id="bpQuick"></div>
+      <div class="bp-pt" id="bpPtBox" hidden></div>
       <div class="bp-list" id="bpInhList"></div>
     </div>
     <div class="bp-col" id="bpFacCol" hidden>
@@ -262,7 +266,7 @@
         <input type="file" id="bpScanFile" accept="image/*" hidden>
       </div>
       <div class="bp-inh-tools">
-        <input type="search" id="bpFacSearch" placeholder="스킬·히든·시나리오 인자 검색해서 추가">
+        <input type="search" id="bpFacSearch" placeholder="스킬·레이스·히든·시나리오 인자 검색해서 추가">
         <div class="bp-search-res" id="bpFacRes" hidden></div>
       </div>
       <div class="bp-hint">왼쪽 두 칸의 스킬을 누르면 여기에 추가됩니다.</div>

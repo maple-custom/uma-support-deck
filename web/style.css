@@ -1038,3 +1038,29 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .bp-ext.scen .ext-ic { background: #e0f2fe; color: #0369a1; }
 .bp-box .fchip.ext { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
 .bp-box .fchip.ext.scen { background: #f0f9ff; border-color: #bae6fd; color: #075985; }
+.ext-tag.race { background: #ffedd5; color: #c2410c; }
+.bp-ext.race .ext-ic { background: #ffedd5; color: #c2410c; font-size: 10.5px; }
+.bp-box .fchip.ext.race { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+
+/* 스킬 Pt (마신표) */
+.rank-item .gain .pt { font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.rank-item .gain small { font-size: 10px; font-weight: 500; color: var(--muted); }
+
+/* 청사진 육성마: 필요 스킬 Pt 합계 */
+.bp-pt { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; padding: 7px 10px;
+  border-radius: 10px; background: #f6f8fc; border: 1px solid var(--line); font-size: 12px; }
+.bp-pt .pt-sum { display: flex; align-items: baseline; gap: 6px; cursor: help; }
+.bp-pt .pt-sum .lbl { color: var(--muted); }
+.bp-pt .pt-sum b { font-size: 15px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bp-pt .pt-sum s { font-size: 11px; }
+.bp-pt .pt-opt { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.bp-pt .pt-opt label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.bp-pt select { font: inherit; font-size: 11.5px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); }
+
+/* 청사진 스킬 줄: 긴 보유자 목록이 칸을 밀어내지 않게 */
+.bp-sk > div { min-width: 0; }
+.bp-sk .src .who-full { display: grid; max-height: 0; overflow: hidden; opacity: 0; white-space: normal;
+  transition: max-height .2s ease 0s, opacity .2s ease 0s; }
+.bp-sk .src .who-full > span { line-height: 1.45; }
+.bp-sk:hover .src { white-space: normal; overflow: visible; }
+.bp-sk:hover .src .who-full { max-height: 120px; opacity: 1; margin-top: 2px; transition-delay: .6s; }
