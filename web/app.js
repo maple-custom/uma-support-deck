@@ -660,6 +660,7 @@ function renderRanking() {
       s.tags.includes('twice') ? `<span class="tag twice" title="레이스 중 ${s.times || 2}번 발동 (발동 위치에서 2회째 파랑, 3회째 초록)">${s.times || 2}회 발동</span>` : '',
       (s.sa || (s.fx && s.fx.some(f => f[4]))) ? '<span class="tag spurt" title="전력 스퍼트 중 가속도 상승(뻗어 나간다)">전력 스퍼트</span>' : '',
       lateDelayTag(s),
+      pdmTag(s),
     ].join('');
     const effT = effText(s);
     return `<li class="rank-item bg-${s.rarity}${x.owned ? ' owned' : ''}${inCart ? ' in-cart' : ''}" data-skill="${s.id}"
@@ -794,7 +795,7 @@ const COND_WORDS = [   // 순위 외 상황 조건 → 한 단어 (앞에 있을
   [/^compete_fight_count$/, '추월 경쟁'],                                // 追い比べ: 최종 직선에서 나란히 다툼
   [/^blocked_side_continuetime$/, '경합'],                               // 옆에 붙어 달림(競り合い) = 스킬 설명의 '경합'
   [/^(infront_near_lane_time|blocked_front\w*)$/, '막힘'],               // 앞이 막힘
-  [/^(near_count|is_surrounded|behind_near_lane_time\w*)$/, '혼잡'],
+  [/^(near_count\w*|is_surrounded|behind_near_lane_time\w*)$/, '혼잡'],
   [/^(bashin_diff_\w+|distance_diff_\w+)$/, '거리차'],
   [/^temptation_count$/, '흥분'],
   [/^(activate_count_\w+|is_activate_other_skill_detail|is_activate_any_skill|is_used_skill_id)$/, '스킬 연계'],
@@ -1410,6 +1411,26 @@ function lateDelayTag(s) {
   const m = Math.round(p[0][0] - late);
   if (m < 10) return '';
   return `<span class="tag delay" title="종반 시작(${Math.round(late)}m)보다 ${m}m 뒤인 ${p[0][0]}m 지점에서 발동">${m}m 지연발동</span>`;
+}
+
+// PDM(페이스다운 모드): 도주 외 각질은 1~10구간(코스를 24등분한 앞 10칸)에서 선두와 가까우면 감속한다.
+// 이 구간에서 속도(목표속도) 스킬이 발동하면 PDM이 풀린다. 마신은 혼자 달리는 시뮬레이션이라 이 효과를 넣지 않았고, 태그로만 알린다.
+function pdmTag(s) {
+  if (state.style === 1 || s.cat === 'pas') return '';
+  const b0 = skillBlocks(s)[0];
+  if (!b0 || !(b0[0] > 0)) return '';
+  const p = skillPos(s.id);
+  if (!p || !p.length) return '';
+  const D = courseById.get(state.courseId).dist, L = D * 10 / 24;
+  let w = 0, tot = 0;
+  for (const [a, b, q] of p) {
+    tot += q;
+    w += q * (b > a ? Math.max(0, Math.min(b, L) - a) / (b - a) : (a < L ? 1 : 0));
+  }
+  const r = tot ? w / tot : 0;
+  if (r < 0.5) return '';   // 절반 이상 이 구간에서 발동할 때만
+  const pc = Math.round(r * 100);
+  return `<span class="tag pdm" title="PDM 해제 구간(시작~${Math.round(L)}m, 10/24구간)에서 발동할 확률 ${pc}% · 앞 우마무스메와 가까워 감속(PDM) 중이면 풀어 준다. 마신에는 이 효과가 들어 있지 않음">PDM 해제${pc < 90 ? ' ' + pc + '%' : ''}</span>`;
 }
 
 function skillPos(sid, nth = 1) {
