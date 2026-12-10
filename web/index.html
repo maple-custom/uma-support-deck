@@ -9,15 +9,16 @@
 <title>트레센 공방 · 서폿카 편성기</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="theme-trecen.css"><!-- 베이지 테마: 이 줄을 지우면 원래 색 -->
+<link rel="stylesheet" href="mobile.css"><!-- 휴대폰 배치 -->
 </head>
 <body>
 <header class="topbar">
   <button class="brand" id="brandHome" title="메인 화면으로"><img class="brand-ic" src="icon.svg" alt=""><span class="brand-tx"><b>트레센 공방</b><small>서폿카 편성기</small></span></button>
   <nav class="main-tabs" id="mainTabs">
-    <button data-v="deck">① 서포트 카드 편성</button>
-    <button data-v="race">② 마신표</button>
-    <button data-v="compare">③ 인자작 편성</button>
-    <button data-v="bp">④ 청사진</button>
+    <button data-v="deck"><span class="long">① 서포트 카드 편성</span><span class="short">① 편성</span></button>
+    <button data-v="race"><span class="long">② 마신표</span><span class="short">② 마신표</span></button>
+    <button data-v="compare"><span class="long">③ 인자작 편성</span><span class="short">③ 인자작</span></button>
+    <button data-v="bp"><span class="long">④ 청사진</span><span class="short">④ 청사진</span></button>
   </nav>
   <div class="controls">
     <div class="ctl">서버
@@ -64,7 +65,7 @@
     <button class="home-card" data-go="bp"><span class="no">④</span><b>청사진</b>
       <span>육성마·부모·조부모 계보를 짜고 상성, 계승·진화 스킬, 적·청·녹인자를 관리합니다. 계승 원천 자동 배치도 돼요.</span></button>
   </section>
-  <p class="home-foot">한섭 출시 시점은 일섭 출시일 + 476일로 추정합니다 · 마신 = 기준 우마무스메 500회 레이스 평균 · 상단 바의 <b>트레센 공방</b>를 누르면 언제든 이 화면으로 돌아옵니다</p>
+  <p class="home-foot">한섭 출시 시점은 일섭 출시일 + 476일로 추정합니다 · 마신 = 기준 우마무스메 1000회 레이스 평균 · 상단 바의 <b>트레센 공방</b>를 누르면 언제든 이 화면으로 돌아옵니다</p>
 </main>
 
 <!-- ① 서포트 카드 편성 탭 -->
@@ -162,7 +163,7 @@
       <ol class="rank-list" id="rankList"></ol>
       <button class="more" id="btnMore">더보기</button>
       <p class="note">
-        마신 = (스킬 없는 랩타임 − 그 스킬 하나만 가진 랩타임) × 10, 레이스 시뮬레이션 500회 평균
+        마신 = (스킬 없는 랩타임 − 그 스킬 하나만 가진 랩타임) × 10, 레이스 시뮬레이션 1000회 평균
         (uma-clock-emu 엔진 이식). 기준: 스피드 1200 · 파워 1200 · 근성 1000 · 지능 1200 · 스태미나 충분, 적성 A, 컨디션 보통, 양바장.
         스킬은 조건을 만족하면 항상 발동(지능 발동률 미적용)하고, 순위·추월 같은 상황 조건은 충족으로 봅니다.
         발동하지 못한 레이스는 0으로 평균에 들어갑니다. 속도·가속 복합 스킬은 가속으로 분류합니다.
@@ -212,6 +213,7 @@
 
 <!-- ④ 청사진 탭: 육성마(가운데) · 부모 2 · 조부모 4 -->
 <main class="layout layout-bp" id="tabBp" hidden>
+  <p class="bp-mobile-hint">↔ 판을 좌우로 밀어서 보세요 · 원을 누르면 편집</p>
   <div class="bp-stage" id="bpStage">
     <svg class="bp-lines" id="bpLines" viewBox="0 0 1920 1100" preserveAspectRatio="none"></svg>
     <div id="bpNodes"></div>

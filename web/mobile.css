@@ -1,0 +1,105 @@
+/* 휴대폰 화면(폭 760px 이하) 배치 — 탭은 화면 아래 고정 바, 코스·각질 선택은 상단 두 줄, 패널은 한 줄씩.
+   index.html에서 이 파일 링크 한 줄을 지우면 예전처럼 넓은 화면 배치만 씁니다. */
+@media (max-width: 760px) {
+  body { font-size: 13.5px; -webkit-text-size-adjust: 100%; }
+  body:not(.at-home) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+
+  /* ---- 상단: 로고 + 코스·각질 선택(두 줄) */
+  .topbar { flex-wrap: wrap; overflow: visible; gap: 6px 8px; padding: 8px 10px 9px; min-height: 0; }
+  .brand { font-size: 15px; }
+  .brand-ic { width: 26px; height: 26px; }
+  .controls { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ctl { font-size: 11px; gap: 4px; min-width: 0; }
+  label.ctl { flex-direction: column; align-items: stretch; gap: 2px; }
+  .ctl select { max-width: none; width: 100%; padding: 6px 6px; font-size: 13px; min-width: 0; }
+  /* 서버·각질: 아랫줄. 각질 버튼이 넓으므로 2칸 */
+  .controls > .ctl:first-child { order: 4; grid-column: span 1; }
+  .controls > .ctl:last-child { order: 5; grid-column: span 2; }
+  .controls > .ctl:first-child, .controls > .ctl:last-child { justify-content: space-between; }
+  .controls .seg { flex: 1; }
+  .controls .seg button { flex: 1; padding: 6px 4px; font-size: 12.5px; }
+
+  /* ---- 탭: 화면 아래 고정 바 */
+  .main-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; border-radius: 0; gap: 0; padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(4, 1fr); box-shadow: 0 -4px 16px -8px rgba(60, 45, 20, .35); }
+  .main-tabs button { padding: 8px 2px; font-size: 12.5px; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 44px; }
+
+  /* ---- 공통 패널 */
+  .layout { padding: 10px 8px; gap: 10px; }
+  .panel { padding: 12px 11px; border-radius: 12px; }
+  .panel-head { flex-wrap: wrap; }
+  .panel-head h2 { font-size: 15px; }
+  h3 { margin-top: 14px; }
+  .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
+  .eff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; }
+  .slots { gap: 6px; }
+  .slot { min-height: 128px; }
+  .ghost.small, .small { padding: 4px 8px; }
+
+  /* ---- 마신표 랭킹: 이름 칸을 넓게, 마신 칸은 좁게 */
+  .rank-tools { gap: 6px; }
+  .rank-tools input[type=search] { min-width: 0; flex-basis: 100%; }
+  .rank-tools select { flex: 1; min-width: 0; }
+  .tabs button { padding: 5px 12px; }
+  .rank-item { grid-template-columns: 20px 22px minmax(0, 1fr) 76px 28px; gap: 6px; padding: 7px 4px; }
+  .rank-item .no { font-size: 11px; }
+  .rank-item .title { gap: 3px 4px; }
+  .rank-item .title b { font-size: 13px; }
+  .rank-item .gain { font-size: 12px; }
+  .rank-item .gain small { font-size: 9.5px; }
+  .rank-item .cart-btn { width: 28px; height: 28px; font-size: 15px; }
+  .rank-opt-pop { width: min(310px, calc(100vw - 24px)); }
+  .legend { line-height: 1.8; }
+  .course-top { grid-template-columns: 1fr; }
+  .course-img { max-width: 100%; }
+
+  /* ---- 장바구니 */
+  .cart-list { max-height: none; }
+  .cart-summary { gap: 6px; }
+
+  /* ---- 창(모달): 화면을 거의 꽉 채움 */
+  .modal { padding: 8px; align-items: stretch; }
+  .modal-box, .preset-box, .scan-box { max-height: 100%; padding: 12px; border-radius: 14px; }
+  .picker-tools input[type=search] { min-width: 0; flex-basis: 100%; }
+  .picker-tools .seg { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+  .picker-tools .seg button { padding: 6px 2px; white-space: nowrap; }
+  .picker-tools .seg button:nth-child(5) { border-left: 0; }
+  .picker-tools .seg button:nth-child(n+5) { border-top: 1px solid var(--line); }
+  .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .uma-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .bp-card, .bp-card.wide { width: 100%; max-height: 100%; padding: 46px 12px 14px; border-radius: 16px; }
+  .bp-portrait, .bp-card.wide .bp-portrait { width: 120px; height: 120px; }
+  .bp-col { min-height: 0; }
+  .bp-drawer { left: 8px; right: 8px; top: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); width: auto; }
+  .scan-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toast { bottom: calc(74px + env(safe-area-inset-bottom)) !important; max-width: calc(100vw - 24px); }
+
+  /* ---- 청사진: 판은 그대로 두고 가로로 밀어서 봄(원·박스 배치를 지키기 위해 최소 폭 고정) */
+  .layout-bp { padding: 8px 0 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .bp-stage { width: 1080px; margin: 0 8px; }
+  .bp-mobile-hint { display: block; }
+
+  /* ---- 메인 화면 */
+  .home { padding-bottom: 20px; }
+  .home-cta { flex-wrap: wrap; gap: 8px; }
+  .home-go, .home-tour { flex: 1 1 100%; justify-content: center; }
+  .home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .home-stats b { font-size: 18px; }
+  .home-stats span { font-size: 10.5px; }
+  .home-grid { gap: 8px; }
+  .home-foot { font-size: 11px; padding: 0 12px; }
+
+  /* ---- 사용법 둘러보기 말풍선 */
+  .tour-pop, .tour-box { max-width: calc(100vw - 20px) !important; }
+}
+
+/* 휴대폰에서만 보이는 안내 */
+.bp-mobile-hint { display: none; font-size: 11.5px; color: var(--muted); margin: 0 10px 6px; }
+@media (max-width: 760px) { .bp-mobile-hint { display: block; position: sticky; left: 10px; } }
+
+/* 탭 짧은 이름(휴대폰) */
+.main-tabs .short { display: none; }
+@media (max-width: 760px) {
+  .main-tabs .long { display: none; }
+  .main-tabs .short { display: inline; }
+}

@@ -294,7 +294,13 @@ function setTab(tab) {
   $(TAB_EL[tab][1]).appendChild($('cartPanel'));
   if (tab === 'race') renderCourse();
   if (tab === 'compare') renderCompare();
-  if (tab === 'bp') renderBp();
+  if (tab === 'bp') {
+    renderBp();
+    // 휴대폰: 청사진 판이 화면보다 넓으므로 가운데(육성마)가 보이게 가로 스크롤을 맞춘다
+    const m = $('tabBp');
+    if (matchMedia('(max-width: 760px)').matches) setTimeout(() => { m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; }, 80);
+  }
+  if (matchMedia('(max-width: 760px)').matches) window.scrollTo(0, 0);
 }
 $('mainTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.v); });
 $('brandHome').addEventListener('click', () => setTab('home'));
