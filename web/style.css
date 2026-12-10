@@ -1046,17 +1046,6 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .rank-item .gain .pt { font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
 .rank-item .gain small { font-size: 10px; font-weight: 500; color: var(--muted); }
 
-/* 청사진 육성마: 필요 스킬 Pt 합계 */
-.bp-pt { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; padding: 7px 10px;
-  border-radius: 10px; background: #f6f8fc; border: 1px solid var(--line); font-size: 12px; }
-.bp-pt .pt-sum { display: flex; align-items: baseline; gap: 6px; cursor: help; }
-.bp-pt .pt-sum .lbl { color: var(--muted); }
-.bp-pt .pt-sum b { font-size: 15px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.bp-pt .pt-sum s { font-size: 11px; }
-.bp-pt .pt-opt { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.bp-pt .pt-opt label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
-.bp-pt select { font: inherit; font-size: 11.5px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); }
-
 /* 청사진 스킬 줄: 긴 보유자 목록이 칸을 밀어내지 않게 */
 .bp-sk > div { min-width: 0; }
 .bp-sk .src .who-full { display: grid; max-height: 0; overflow: hidden; opacity: 0; white-space: normal;
@@ -1064,3 +1053,62 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .bp-sk .src .who-full > span { line-height: 1.45; }
 .bp-sk:hover .src { white-space: normal; overflow: visible; }
 .bp-sk:hover .src .who-full { max-height: 120px; opacity: 1; margin-top: 2px; transition-delay: .6s; }
+
+/* 청사진 육성마: 스킬 편성 테스트 */
+.skt-open { display: block; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 12px; border: 1px dashed var(--accent);
+  background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.skt-open:hover { background: #dce7fd; }
+.skt-open.done { border-style: solid; background: var(--accent); color: #fff; }
+.skt-open.done b { font-size: 15px; font-variant-numeric: tabular-nums; }
+#sktModal { z-index: 60; }
+.skt-box { background: #fff; border-radius: 16px; width: min(1040px, 100%); height: min(760px, calc(100vh - 40px)); display: flex; flex-direction: column; padding: 16px 18px; }
+.skt-head { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+.skt-head h3 { margin: 0; font-size: 17px; }
+.skt-head h3 .muted { font-size: 12px; font-weight: 400; margin-left: 6px; }
+.skt-head .bp-close { top: -4px; right: -6px; }
+.skt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.skt-src, .skt-sel { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fafbfd; }
+.skt-sub { font-weight: 700; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.skt-sub .muted { font-weight: 400; font-size: 11px; }
+.skt-sub button { margin-left: auto; }
+#sktSearch { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; margin-bottom: 8px; font: inherit; font-size: 12.5px; }
+.skt-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.skt-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 7px; align-items: center; padding: 5px 8px; border-radius: 9px;
+  background: #fff; border: 1px solid var(--line); font-size: 12px; }
+.skt-row[data-skt-add] { cursor: pointer; }
+.skt-row[data-skt-add]:hover { border-color: var(--accent); }
+.skt-row.on { background: var(--accent-soft); border-color: #c9dafc; }
+.skt-row.off { opacity: .55; }
+.skt-row.bg-rare { box-shadow: inset 3px 0 0 var(--gold); }
+.skt-row.bg-unique { box-shadow: inset 3px 0 0 #a855f7; }
+.skt-row img { width: 22px; height: 22px; }
+.skt-row .nm { display: flex; flex-direction: column; min-width: 0; }
+.skt-row .nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skt-row .nm .g { font-size: 10.5px; color: var(--accent); }
+.skt-row .nm .lo { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skt-row .pt { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.skt-row .pt b { color: var(--text, #1f2533); }
+.skt-row .pt s { font-size: 10.5px; }
+.skt-row .mk { color: var(--accent); font-weight: 700; width: 14px; text-align: center; }
+.skt-row.sel { grid-template-columns: 24px minmax(0, 1fr) auto auto 20px; }
+.skt-row .act { border: 0; background: transparent; color: #a3abba; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; }
+.skt-row .act:hover { color: #fff; background: var(--warn); }
+.skt-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11.5px; }
+.skt-kire { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--muted); }
+.skt-kire.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.skt-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.skt-total { display: flex; align-items: baseline; gap: 7px; }
+.skt-total .lbl { color: var(--muted); font-size: 12px; }
+.skt-total b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.skt-foot .primary { padding: 8px 26px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.skt-foot .primary:hover { filter: brightness(1.07); }
+@media (max-width: 760px) { .skt-body { grid-template-columns: 1fr; } }
+
+.skt-row.up { background: #fffaf0; border-style: dashed; border-color: #e7c873; }
+.skt-row.up .mk { color: #c28a00; }
+.skt-row .hint { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.skt-row .hint button { width: 22px; height: 22px; border: 0; background: #f1f4f9; color: var(--text, #1f2533); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.skt-row .hint button:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.skt-row .hint button:disabled { color: #c3c9d4; cursor: default; }
+.skt-row .hint b { min-width: 38px; text-align: center; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.skt-row.sel .pt { min-width: 72px; text-align: right; }

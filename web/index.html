@@ -244,6 +244,7 @@
         </div>
         <div class="bp-deck" id="bpDeck"></div>
       </div>
+      <button class="skt-open" id="sktOpen" hidden title="편성·인자·보유 스킬 중 배울 스킬을 골라 힌트 레벨별로 필요한 스킬 Pt를 계산합니다">스킬 편성 테스트해보기</button>
     </div>
     <div class="bp-col">
       <div class="bp-sub-head">이 편성으로 획득하는 스킬 <span class="muted" id="bpDeckSkillCount"></span></div>
@@ -257,7 +258,6 @@
         <div class="bp-search-res" id="bpInhRes" hidden></div>
       </div>
       <div class="bp-quick" id="bpQuick"></div>
-      <div class="bp-pt" id="bpPtBox" hidden></div>
       <div class="bp-list" id="bpInhList"></div>
     </div>
     <div class="bp-col" id="bpFacCol" hidden>
@@ -276,6 +276,36 @@
       <div class="bp-sub-head">육성마 보유 스킬 <span class="muted" id="bpOwnCount"></span></div>
       <div class="bp-hint">고유·초기·각성 스킬은 눌러서 장바구니에 담기/빼기</div>
       <div class="bp-list" id="bpOwnList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ④ 청사진 육성마: 스킬 편성 테스트 (배울 스킬과 힌트 레벨 → 필요 스킬 Pt) -->
+<div class="modal" id="sktModal" hidden>
+  <div class="skt-box">
+    <div class="skt-head">
+      <h3>스킬 편성 테스트 <span class="muted" id="sktWho"></span></h3>
+      <button class="bp-close" id="sktClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="skt-body">
+      <div class="skt-src">
+        <div class="skt-sub">배울 수 있는 스킬 <span class="muted">눌러서 담기 · ○ 스킬은 한 번 더 누르면 ◎</span></div>
+        <input type="search" id="sktSearch" placeholder="모든 스킬에서 이름으로 검색해서 담기">
+        <div class="skt-list" id="sktSrc"></div>
+      </div>
+      <div class="skt-sel">
+        <div class="skt-sub">담은 스킬 <span class="muted" id="sktCount"></span>
+          <button class="ghost small" id="sktClear">비우기</button></div>
+        <div class="skt-tools">
+          <button class="skt-kire" id="sktKire" aria-pressed="false" title="모든 스킬의 최종 Pt에서 10% 추가 할인">수완가 −10%</button>
+          <span class="muted">힌트 레벨은 스킬마다 고르세요</span>
+        </div>
+        <div class="skt-list" id="sktSel"></div>
+        <div class="skt-foot">
+          <div class="skt-total"><span class="lbl">합계</span><b id="sktTotal">0pt</b><s class="muted" id="sktBase"></s></div>
+          <button class="primary" id="sktDone">완료</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

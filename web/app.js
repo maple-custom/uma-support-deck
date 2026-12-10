@@ -2013,7 +2013,7 @@ function renderBpModal() {
   const inhSorted = sids => bpSortG(sids.map(sid => ({ sid }))).map(x => x.sid);
   const manual = n.inh.length ? `<div class="bp-group">직접 추가 ${n.inh.length}개</div>` + inhSorted(n.inh).map(sid => bpSkillRow(sid, { removable: true, ...pk(sid) })).join('') : '';
   const sortBtn = `<button class="bp-sort${bpInhSort ? ' on' : ''}" data-bp-sort="1" title="${bpInhSort ? '눌러서 원래 순서로' : '눌러서 마신이 높은 순서로 정렬'}">마신순 ${bpInhSort ? '✓' : '↓'}</button>`;
-  $('bpPtBox').hidden = k !== 'c';
+  sktBtnRender();
   if (k === 'c') {
     $('bpInhHead').innerHTML = '인자로 받아올 스킬 <span class="muted">부모·조부모 계승·인자 + 직접 추가</span>' + sortBtn;
     const lin = bpSortG(bpMerge(bpLineageInherit(k))), from = bpSortG(bpMerge(bpInheritedFrom(k)));
@@ -2032,7 +2032,6 @@ function renderBpModal() {
       (from.length ? `<div class="bp-group">부모·조부모 완성 인자 ${from.length}개</div>` +
         from.map(x => bpSkillRow(x.sid, { src: bpWhoAll(x.from), from: true })).join('') : '') + manual) ||
       '<div class="empty-msg">부모·조부모를 고르면 계승 스킬이 자동으로 들어옵니다. 검색하거나 장바구니에서 추가할 수도 있습니다.</div>';
-    bpPtRender([...lin, ...from].map(x => x.sid).concat(n.inh));
   } else if (isParent) {
     $('bpInhHead').innerHTML = '계승으로 받아 올 스킬 <span class="muted">조부모의 완성 된 인자</span>' + sortBtn;
     const from = bpSortG(bpMerge(BP_PARENTS[k].flatMap(g => state.bp[g].fac.map(sid => ({ sid, from: g })))));
@@ -2163,39 +2162,133 @@ $('bpDeckSkills').addEventListener('click', e => {
   if (state.bpOpen !== 'c' && u && sid === u.uniq) { bpGrnPick = !bpGrnPick; e.stopPropagation(); renderBpModal(); return; }
   bpPickOrCart(sid);
 });
-// ---- 육성마: 받아올 스킬을 모두 배우는 데 필요한 스킬 Pt 합계 (힌트 레벨 할인 · 수완가 10%)
-const HINT_OFF = [0, 0.1, 0.2, 0.3, 0.35, 0.4];
-const bpDisc = (() => { try { const o = JSON.parse(localStorage.getItem('spk-bpdisc') || '{}'); return { hint: HINT_OFF[o.hint] != null ? o.hint : 0, kire: !!o.kire }; } catch (e) { return { hint: 0, kire: false }; } })();
-/** 할인 적용한 한 스킬의 Pt: 힌트 할인 후 수완가 10% (게임과 반올림이 다를 수 있음) */
-const discPt = pt => { let v = Math.round(pt * (1 - HINT_OFF[bpDisc.hint])); if (bpDisc.kire) v = Math.round(v * 0.9); return v; };
-function bpPtRender(sids) {
-  // 상위 스킬은 하위 스킬도 사야 하므로 함께 센다(같은 하위 스킬은 한 번만). 고유 스킬은 Pt 없음
-  const need = new Map(), noPt = [];
-  for (const sid of new Set(sids)) {
-    const p = skillPt(sid);
-    if (!p) { if (SKILLS[sid]) noPt.push(SKILLS[sid].name); continue; }
-    need.set(sid, 'own');
-    for (const lo of p.chain) if (!need.has(lo.id)) need.set(lo.id, 'lo');
-  }
-  const base = [...need.keys()].reduce((a, id) => a + SKILLS[id].pt, 0);
-  const total = [...need.keys()].reduce((a, id) => a + discPt(SKILLS[id].pt), 0);
-  const nLo = [...need.values()].filter(v => v === 'lo').length;
-  const rows = [...need.keys()].map(id => `${SKILLS[id].name}${need.get(id) === 'lo' ? ' (하위)' : ''} ${discPt(SKILLS[id].pt)}pt`).join('\n');
-  $('bpPtBox').innerHTML = `<div class="pt-sum" title="${esc(rows)}${noPt.length ? `\n\nPt 없음(고유 스킬): ${esc(noPt.join(', '))}` : ''}">
-      <span class="lbl">필요 스킬 Pt</span><b>${total.toLocaleString()}pt</b>
-      ${total !== base ? `<s class="muted">${base.toLocaleString()}</s>` : ''}
-      <span class="muted">${need.size}개${nLo ? ` (하위 스킬 ${nLo}개 포함)` : ''}</span></div>
-    <div class="pt-opt">
-      <label>힌트 <select data-bp-hint>${HINT_OFF.map((r, i) => `<option value="${i}"${i === bpDisc.hint ? ' selected' : ''}>Lv.${i}${i ? ` (−${Math.round(r * 100)}%)` : ''}</option>`).join('')}</select></label>
-      <label title="최종 스킬 Pt에서 10% 추가 할인"><input type="checkbox" data-bp-kire${bpDisc.kire ? ' checked' : ''}> 수완가 −10%</label>
-    </div>`;
+const HINT_OFF = [0, 0.1, 0.2, 0.3, 0.35, 0.4];   // 힌트 레벨별 스킬 Pt 할인율
+
+// ---- 청사진 육성마: 스킬 편성 테스트 (별도 화면)
+// 편성으로 얻는 스킬 · 인자로 받아올 스킬 · 육성마 보유 스킬(+ 전체 검색)에서 배울 스킬을 담고, 스킬마다 힌트 레벨을 골라 필요 Pt를 합산한다.
+// ○ 스킬은 담으면 같은 줄이 ◎로 바뀌어 한 번 더 담을 수 있다. 금 스킬을 담으면 하위 스킬도 따로 담겨 각자의 힌트 레벨로 할인된다.
+// 수완가는 모든 스킬에 일괄 10%. 저장: state.bp.c.skt = { sel: [[sid, 힌트Lv], ...], kire, target(완료 시점의 합계) }
+const sktNode = () => state.bp.c;
+const sktState = () => (sktNode().skt ||= { sel: [], kire: false, target: null });
+const sktCost = (sid, lv, kire) => { let v = Math.round(SKILLS[sid].pt * (1 - HINT_OFF[lv])); if (kire) v = Math.round(v * 0.9); return v; };
+/** ○ 스킬 id → ◎ 스킬 id (일반 등급끼리의 상하위) */
+const SKT_UP = new Map();
+for (const x of Object.values(SKILLS)) { if (x.rarity !== 'normal') continue; const lo = skillLower(x); if (lo) SKT_UP.set(lo.id, x.id); }
+const SKT_DOWN = new Map([...SKT_UP].map(([lo, up]) => [up, lo]));
+const sktOk = sid => SKILLS[sid] && SKILLS[sid].rarity !== 'unique' && SKILLS[sid].pt;   // 고유 스킬(계승 스킬 원본)·Pt 없는 스킬은 뺀다
+function sktSum(st = sktState()) {
+  let total = 0, base = 0;
+  for (const [sid, lv] of st.sel) if (SKILLS[sid] && SKILLS[sid].pt) { total += sktCost(sid, lv, st.kire); base += SKILLS[sid].pt; }
+  return { total, base };
 }
-$('bpPtBox').addEventListener('change', e => {
-  if (e.target.matches('[data-bp-hint]')) bpDisc.hint = Number(e.target.value);
-  else if (e.target.matches('[data-bp-kire]')) bpDisc.kire = e.target.checked;
-  else return;
-  localStorage.setItem('spk-bpdisc', JSON.stringify(bpDisc));
-  renderBpModal();
+function sktBtnRender() {
+  const b = $('sktOpen'); b.hidden = state.bpOpen !== 'c';
+  const t = sktNode().skt && sktNode().skt.target;
+  b.classList.toggle('done', t != null);
+  b.innerHTML = t != null ? `목표 PT : <b>${t.toLocaleString()}</b>` : '스킬 편성 테스트해보기';
+}
+/** ◎ 스킬은 ○ 스킬 한 줄로 합친다 */
+const sktBase = sid => SKT_DOWN.get(sid) || sid;
+/** 세 출처의 스킬(중복 없이, 먼저 나온 출처에만) */
+function sktSources() {
+  const n = sktNode(), u = UMA_BY_ID.get(n.uma), seen = new Set(), out = [];
+  const grp = (title, ids) => {
+    const list = [];
+    for (let sid of ids) { if (!sktOk(sid)) continue; sid = sktBase(sid); if (!seen.has(sid)) { seen.add(sid); list.push(sid); } }
+    if (list.length) out.push({ title, list });
+  };
+  grp('이 편성으로 획득하는 스킬', [...bpDeckSkillMap('c').keys()]);
+  // 녹인자는 고유 스킬 원본이 아니라 그 계승 스킬의 힌트를 준다
+  const grns = BP_SLOTS.filter(x => state.bp[x].grn).map(x => (UMA_BY_ID.get(state.bp[x].uma) || {}).inh);
+  grp('인자로 받아올 스킬', [...bpLineageInherit('c'), ...bpInheritedFrom('c')].map(x => x.sid).concat(grns, n.inh));
+  grp('육성마 보유 스킬', u ? [...(u.own || []), ...(u.awk || [])] : []);
+  return out;
+}
+function openSkt() {
+  sktState(); $('sktSearch').value = '';
+  $('sktModal').hidden = false; renderSkt();
+}
+function closeSkt() { $('sktModal').hidden = true; sktBtnRender(); }
+function renderSkt() {
+  const st = sktState(), gains = currentGains(), q = $('sktSearch').value.trim().toLowerCase().replace(/\s+/g, '');
+  const u = UMA_BY_ID.get(sktNode().uma);
+  $('sktWho').textContent = u ? `${u.name} · ${u.title}` : '';
+  const selSet = new Set(st.sel.map(x => x[0]));
+  const icon = s => s.icon ? `<img src="${IMG_ROOT}${s.icon}" alt="" loading="lazy">` : '<span></span>';
+  const gTxt = sid => gains.has(sid) ? `${gains.get(sid).toFixed(2)} 마신` : '';
+  const sortG = list => list.sort((a, b) => (gains.get(SKT_UP.get(b) || b) ?? -1) - (gains.get(SKT_UP.get(a) || a) ?? -1));
+  const row = base => {
+    // ○ 스킬: ○를 담았으면 같은 줄이 ◎로 바뀐다
+    const up = SKT_UP.get(base), sid = up && selSet.has(base) ? up : base;
+    const s = SKILLS[sid], on = selSet.has(sid), p = skillPt(sid);
+    const ptT = sid === up ? `${s.pt}pt <small>(◎ 추가)</small>` : p.chain.length ? `${p.total}pt <small>(하위 포함)</small>` : `${p.own}pt`;
+    const mk = on ? '✓' : sid === up ? '◎' : '＋';
+    return `<div class="skt-row bg-${s.rarity}${on ? ' on' : ''}${sid === up && !on ? ' up' : ''}" data-skt-add="${sid}" title="${esc(s.desc)}">
+      ${icon(s)}<div class="nm"><b>${esc(s.name)}</b><span class="g">${gTxt(sid)}</span></div>
+      <span class="pt">${ptT}</span><span class="mk">${mk}</span></div>`;
+  };
+  if (q) {
+    // 모든 스킬에서 검색해 수동으로 담기
+    const hit = [...new Set(Object.values(SKILLS).filter(x => sktOk(x.id) && x.name.toLowerCase().replace(/\s+/g, '').includes(q)).map(x => sktBase(x.id)))];
+    sortG(hit);
+    $('sktSrc').innerHTML = hit.length ? `<div class="bp-group">검색 결과 ${hit.length}개 <span class="muted">모든 스킬</span></div>` + hit.slice(0, 80).map(row).join('')
+      : '<div class="empty-msg">찾는 스킬이 없습니다.</div>';
+  } else {
+    $('sktSrc').innerHTML = sktSources().map(g => `<div class="bp-group">${g.title} ${g.list.length}개</div>` + sortG(g.list).map(row).join('')).join('')
+      || '<div class="empty-msg">서포트 카드 편성·부모·조부모·육성마를 고르면 배울 수 있는 스킬이 모입니다. 위 검색으로 모든 스킬에서 담을 수도 있습니다.</div>';
+  }
+  // 담은 목록: 하위 스킬이 상위 스킬 바로 위에 오도록 담은 순서 그대로
+  $('sktSel').innerHTML = st.sel.filter(([sid]) => SKILLS[sid]).map(([sid, lv]) => {
+    const s = SKILLS[sid], c = sktCost(sid, lv, st.kire);
+    const need = st.sel.filter(([x]) => x !== sid && SKILLS[x] && (skillPt(x)?.chain || []).some(lo => lo.id === sid)).map(([x]) => SKILLS[x].name);
+    return `<div class="skt-row sel bg-${s.rarity}" title="${esc(s.desc)}">
+      ${icon(s)}<div class="nm"><b>${esc(s.name)}</b>${need.length ? `<span class="lo">하위 · ${esc(need.join(', '))}</span>` : `<span class="g">${gTxt(sid)}</span>`}</div>
+      <span class="hint" title="힌트 레벨 (Lv.${lv}: −${Math.round(HINT_OFF[lv] * 100)}%)">
+        <button data-skt-lv="${sid}" data-d="-1"${lv <= 0 ? ' disabled' : ''}>−</button><b>Lv.${lv}</b><button data-skt-lv="${sid}" data-d="1"${lv >= HINT_OFF.length - 1 ? ' disabled' : ''}>＋</button></span>
+      <span class="pt">${c !== s.pt ? `<s>${s.pt}</s> ` : ''}<b>${c}pt</b></span>
+      <button class="act" data-skt-rm="${sid}" title="빼기${need.length ? ' (이 스킬이 필요한 상위 스킬도 함께 빠집니다)' : ''}">✕</button></div>`;
+  }).join('') || '<div class="empty-msg">왼쪽에서 배울 스킬을 눌러 담으세요.</div>';
+  const { total, base } = sktSum(st);
+  $('sktCount').textContent = st.sel.length ? `${st.sel.length}개` : '';
+  $('sktTotal').textContent = `${total.toLocaleString()}pt`;
+  $('sktBase').textContent = total !== base ? base.toLocaleString() : '';
+  $('sktKire').classList.toggle('on', st.kire); $('sktKire').setAttribute('aria-pressed', st.kire);
+}
+function sktAdd(sid) {
+  const st = sktState(), has = id => st.sel.some(x => x[0] === id);
+  if (has(sid)) { sktRemove(sid); return; }
+  const p = skillPt(sid); if (!p) return;
+  for (const lo of [...p.chain].reverse()) if (!has(lo.id)) st.sel.push([lo.id, 0]);   // 하위 → 상위 순
+  st.sel.push([sid, 0]);
+}
+function sktRemove(sid) {
+  const st = sktState();
+  // 이 스킬을 하위로 쓰는 상위 스킬도 함께 뺀다(하위 없이 상위만 살 수는 없음)
+  const drop = new Set([sid, ...st.sel.filter(([x]) => (skillPt(x)?.chain || []).some(lo => lo.id === sid)).map(x => x[0])]);
+  st.sel = st.sel.filter(([x]) => !drop.has(x));
+}
+$('sktOpen').addEventListener('click', openSkt);
+$('sktClose').addEventListener('click', closeSkt);
+$('sktModal').addEventListener('click', e => { if (e.target.id === 'sktModal') closeSkt(); });
+$('sktSearch').addEventListener('input', renderSkt);
+$('sktSrc').addEventListener('click', e => {
+  const t = e.target.closest('[data-skt-add]'); if (!t) return;
+  sktAdd(Number(t.dataset.sktAdd)); save(); renderSkt();
+});
+$('sktSel').addEventListener('click', e => {
+  const lvb = e.target.closest('[data-skt-lv]');
+  if (lvb) {
+    const it = sktState().sel.find(x => x[0] === Number(lvb.dataset.sktLv));
+    if (it) it[1] = Math.max(0, Math.min(HINT_OFF.length - 1, it[1] + Number(lvb.dataset.d)));
+    save(); renderSkt(); return;
+  }
+  const t = e.target.closest('[data-skt-rm]'); if (!t) return;
+  sktRemove(Number(t.dataset.sktRm)); save(); renderSkt();
+});
+$('sktKire').addEventListener('click', () => { const st = sktState(); st.kire = !st.kire; save(); renderSkt(); });
+$('sktClear').addEventListener('click', () => { const st = sktState(); st.sel = []; st.target = null; save(); renderSkt(); });
+$('sktDone').addEventListener('click', () => {
+  const st = sktState(); st.target = st.sel.length ? sktSum(st).total : null; save(); closeSkt();
 });
 $('bpInhHead').addEventListener('click', e => {
   if (!e.target.closest('[data-bp-sort]')) return;
@@ -2492,6 +2585,7 @@ $('umaModal').addEventListener('click', e => { if (e.target.id === 'umaModal') c
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('scanModal').hidden) closeScan();
+  else if (!$('sktModal').hidden) closeSkt();
   else if (!$('presetModal').hidden) closePresets();
   else if (!$('bpSlotModal').hidden) closeSlotPicker();
   else if (!$('umaModal').hidden) closeUmaPicker();
