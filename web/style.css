@@ -967,6 +967,13 @@ html { scroll-padding-top: 64px; }   /* 상단 바(sticky)에 가리지 않게 *
 .rank-opt-pop .opt small { font-size: 11px; color: #7a8294; }
 .rank-opt-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 .tag.rank-cond { background: #fff4e0; color: #9a5b00; border: 1px solid #f3d9a8; line-height: 15px; }
+/* 사건 조건(막힘·추월 등): 확률을 곱하지 않은 마신이므로 따로 표시. 발동하기 어려울수록 진하게(1 → 3) */
+.tag.ev-cond { font-weight: 700; line-height: 15px; letter-spacing: -0.01em; border: 1px solid; }
+.tag.ev-1 { background: #ffe9d2; color: #9a4a00; border-color: #f3cfa6; }
+.tag.ev-2 { background: #f6b27c; color: #5c2600; border-color: #ec9a5c; }
+.tag.ev-3 { background: #c2410c; color: #fff; border-color: #c2410c; }
+.legend .ev-cond + .ev-cond { margin-left: 2px; }
+.ev-mark { display: block; font-size: 9.5px; font-weight: 700; color: #c2410c; line-height: 1.2; }
 .rank-opt-pop .opt-sub { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 6px 6px 4px; }
 .rank-opt-pop .opt-sub b { font-size: 13px; font-weight: 600; }
 .rank-opt-pop .opt-sub small { font-size: 11px; color: #7a8294; }

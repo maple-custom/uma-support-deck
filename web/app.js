@@ -670,7 +670,7 @@ function renderRanking() {
         <div class="title">${rarityPill(s)}<b>${esc(s.name)}</b>${tags}</div>
         <div class="meta">${s.owner ? esc(s.owner) + ' · ' : ''}${esc(effT)} · ${esc(s.zone || '')}</div>
       </div>
-      <div class="gain">${eff ? (x.e != null ? `${fmt(x.e)}<small> /100pt</small>` : '<small>Pt 없음</small>') : fmt(x.g) + ' 마신'}
+      <div class="gain">${hasEvent(s) ? '<span class="ev-mark" title="사건 조건이 맞아 발동했을 때의 마신">조건 충족 시</span>' : ''}${eff ? (x.e != null ? `${fmt(x.e)}<small> /100pt</small>` : '<small>Pt 없음</small>') : fmt(x.g) + ' 마신'}
         <div class="pt"${x.p ? ` title="${ptTitle(x.p)}"` : ''}>${eff ? fmt(x.g) + ' 마신 · ' : ''}${x.p ? `${x.p.total}pt` : (s.kind === 'unique' ? '고유' : '')}</div>
         <div class="bar"><i style="width:${Math.max(0, (eff ? (x.e ?? 0) : x.g) / max * 100)}%"></i></div></div>
       <button class="cart-btn" title="장바구니">${inCart ? '✓' : '＋'}</button>
@@ -849,9 +849,24 @@ function condTags(s) {
       ? `<span class="tag rank-cond" title="순위 조건 (출전 9인 / 12인 기준)">9인 ${fmtRanks(c.r9)} · 12인 ${fmtRanks(c.r12)}</span>`
       : `<span class="tag rank-cond">${c.word}</span>`;
   }
-  for (const x of c.extra) h += `<span class="tag rank-cond">${x}</span>`;
+  for (const x of c.extra) h += EVENT_WORDS[x]
+    ? `<span class="tag ev-cond ev-${EVENT_WORDS[x][1]}" title="${EVENT_WORDS[x][0]} · 마신은 이 일이 일어나 발동했다고 가정한 값입니다">${x}</span>`
+    : `<span class="tag rank-cond">${x}</span>`;
   return h;
 }
+// 레이스마다 일어날 수도, 안 일어날 수도 있는 사건 조건: 마신에 확률을 곱하지 않으므로 눈에 띄게 표시한다
+const EVENT_WORDS = {   // [설명, 발동 난이도 1 쉬움 ~ 3 어려움] — 어려울수록 태그 색이 진하다
+  '추월': ['추월하거나 추월하려 할 때만 발동', 1],
+  '진로': ['진로를 바꿀 때만 발동', 1],
+  '혼잡': ['주변에 우마무스메가 몰려 있을 때만 발동', 2],
+  '경합': ['옆 우마무스메와 붙어 달릴 때만 발동', 2],
+  '추월 경쟁': ['최종 직선에서 나란히 다툴 때만 발동', 2],
+  '출발': ['스타트 결과(좋은 출발·늦은 출발)에 따라 발동', 2],
+  '인기': ['인기 순위 조건이 맞을 때만 발동', 2],
+  '막힘': ['앞이 가로막혔을 때만 발동', 3],
+  '흥분': ['흥분했을 때만 발동', 3],
+};
+const hasEvent = s => s.tags.includes('dyn') && condInfo(s).extra.some(x => EVENT_WORDS[x]);
 
 // ---------------------------------------------------------------- ③ 장바구니
 function toggleCart(sid) {
