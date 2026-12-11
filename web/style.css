@@ -250,7 +250,6 @@ h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); font-weight: 600;
 .tag.spurt { background: #fce7f3; color: #be185d; }
 .tag.twice { background: #dbeafe; color: #1d4ed8; }
 .tag.delay { background: #fee2e2; color: #b91c1c; font-weight: 600; }
-.tag.pdm { background: #dbeafe; color: #1d4ed8; font-weight: 700; border: 1px solid #93c5fd; line-height: 15px; }
 .act-row .grid-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #eef0f4; }
 .act-row .none { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--muted); }
 .cart-item .ci-head { display: flex; align-items: flex-start; gap: 6px; }
@@ -1070,13 +1069,13 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .skt-open.done { border-style: solid; background: var(--accent); color: #fff; }
 .skt-open.done b { font-size: 15px; font-variant-numeric: tabular-nums; }
 #sktModal { z-index: 60; }
-.skt-box { background: #fff; border-radius: 16px; width: min(1040px, 100%); height: min(760px, calc(100vh - 40px)); display: flex; flex-direction: column; padding: 16px 18px; }
+.skt-box { background: #fff; border-radius: 16px; width: min(1480px, 100%); height: min(760px, calc(100vh - 40px)); display: flex; flex-direction: column; padding: 16px 18px; }
 .skt-head { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
 .skt-head h3 { margin: 0; font-size: 17px; }
 .skt-head h3 .muted { font-size: 12px; font-weight: 400; margin-left: 6px; }
 .skt-head .bp-close { top: -4px; right: -6px; }
-.skt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.skt-src, .skt-sel { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fafbfd; }
+.skt-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1.05fr; gap: 14px; }
+.skt-src, .skt-sel, .skt-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fafbfd; }
 .skt-sub { font-weight: 700; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 .skt-sub .muted { font-weight: 400; font-size: 11px; }
 .skt-sub button { margin-left: auto; }
@@ -1111,7 +1110,16 @@ body.bp-dragging, body.bp-dragging * { cursor: grabbing !important; user-select:
 .skt-total b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .skt-foot .primary { padding: 8px 26px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .skt-foot .primary:hover { filter: brightness(1.07); }
-@media (max-width: 760px) { .skt-body { grid-template-columns: 1fr; } }
+/* 이미지 미리보기: 게임의 '우마무스메 상세' 스킬 탭처럼 초상화 · 목표 Pt · 스킬 2열 (canvas 하나로 그려 그대로 PNG 저장) */
+.skt-canvas { flex: 1; min-height: 0; overflow-y: auto; border-radius: 10px; }
+.skt-canvas canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+@media (max-width: 1100px) {
+  .skt-body { grid-template-columns: 1fr 1fr; overflow-y: auto; }
+  .skt-src, .skt-sel { height: 460px; }
+  .skt-card { grid-column: 1 / -1; }
+  .skt-canvas { max-width: 560px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 760px) { .skt-body { grid-template-columns: 1fr; } .skt-src, .skt-sel { height: 420px; } }
 
 .skt-row.up { background: #fffaf0; border-style: dashed; border-color: #e7c873; }
 .skt-row.up .mk { color: #c28a00; }

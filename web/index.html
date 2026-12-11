@@ -154,7 +154,7 @@
       <div class="legend">
         <span class="tag owned">편성 보유</span> 지금 편성에서 얻을 수 있음 ·
         <span class="tag dyn">조건부</span> 순위·추월 등 상황 조건 ·
-        <span class="tag ev-cond ev-1">추월</span><span class="tag ev-cond ev-2">경합</span><span class="tag ev-cond ev-3">막힘</span> 레이스마다 일어날 수도 안 일어날 수도 있는 사건 — 일어나기 어려울수록 진한 색 (마신은 일어났을 때 값) · <span class="tag pdm">PDM 해제</span> 초반 1~10/24구간에 발동하는 속도 스킬 — 감속(페이스다운) 중이면 풀어 줌, 마신에는 미반영(도주 제외, 그 구간 발동 확률 50% 이상만, %는 그 확률) ·
+        <span class="tag ev-cond ev-1">추월</span><span class="tag ev-cond ev-2">경합</span><span class="tag ev-cond ev-3">막힘</span> 레이스마다 일어날 수도 안 일어날 수도 있는 사건 — 일어나기 어려울수록 진한 색 (마신은 일어났을 때 값) ·
         <span class="tag inferred">추정</span> 조건식 없이 설명으로 위치 추정 ·
         <span class="tag nopos">시점 불명</span> ·
         <span class="tag twice">2회 발동</span> 레이스 중 여러 번 발동(모든 발동의 마신 포함) ·
@@ -314,6 +314,11 @@
           <div class="skt-total"><span class="lbl">합계</span><b id="sktTotal">0pt</b><s class="muted" id="sktBase"></s></div>
           <button class="primary" id="sktDone">완료</button>
         </div>
+      </div>
+      <div class="skt-card">
+        <div class="skt-sub">이미지 미리보기 <span class="muted">초상화 · 스킬 · 목표 Pt</span>
+          <button class="ghost small" id="sktSave" title="이 카드를 PNG 이미지로 저장">이미지 저장</button></div>
+        <div class="skt-canvas"><canvas id="sktCanvas"></canvas></div>
       </div>
     </div>
   </div>

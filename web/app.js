@@ -660,7 +660,6 @@ function renderRanking() {
       s.tags.includes('twice') ? `<span class="tag twice" title="레이스 중 ${s.times || 2}번 발동 (발동 위치에서 2회째 파랑, 3회째 초록)">${s.times || 2}회 발동</span>` : '',
       (s.sa || (s.fx && s.fx.some(f => f[4]))) ? '<span class="tag spurt" title="전력 스퍼트 중 가속도 상승(뻗어 나간다)">전력 스퍼트</span>' : '',
       lateDelayTag(s),
-      pdmTag(s),
     ].join('');
     const effT = effText(s);
     return `<li class="rank-item bg-${s.rarity}${x.owned ? ' owned' : ''}${inCart ? ' in-cart' : ''}" data-skill="${s.id}"
@@ -797,7 +796,7 @@ const COND_WORDS = [   // 순위 외 상황 조건 → 한 단어 (앞에 있을
   [/^(infront_near_lane_time|blocked_front\w*)$/, '막힘'],               // 앞이 막힘
   [/^(near_count\w*|is_surrounded|behind_near_lane_time\w*)$/, '혼잡'],
   [/^(bashin_diff_\w+|distance_diff_\w+)$/, '거리차'],
-  [/^temptation_count$/, '흥분'],
+  [/^temptation_count$/, '흥분 없음'],   // 조건식은 모두 temptation_count==0 = 흥분하지 않았을 때
   [/^(activate_count_\w+|is_activate_other_skill_detail|is_activate_any_skill|is_used_skill_id)$/, '스킬 연계'],
   [/^popularity$/, '인기'],
   [/^hp_per$/, '체력'],
@@ -865,7 +864,7 @@ const EVENT_WORDS = {   // [설명, 발동 난이도 1 쉬움 ~ 3 어려움] —
   '출발': ['스타트 결과(좋은 출발·늦은 출발)에 따라 발동', 2],
   '인기': ['인기 순위 조건이 맞을 때만 발동', 2],
   '막힘': ['앞이 가로막혔을 때만 발동', 3],
-  '흥분': ['흥분했을 때만 발동', 3],
+  '흥분 없음': ['흥분하지 않았을 때만 발동 (대부분의 레이스에서 충족)', 1],
 };
 const hasEvent = s => s.tags.includes('dyn') && condInfo(s).extra.some(x => EVENT_WORDS[x]);
 
@@ -1411,26 +1410,6 @@ function lateDelayTag(s) {
   const m = Math.round(p[0][0] - late);
   if (m < 10) return '';
   return `<span class="tag delay" title="종반 시작(${Math.round(late)}m)보다 ${m}m 뒤인 ${p[0][0]}m 지점에서 발동">${m}m 지연발동</span>`;
-}
-
-// PDM(페이스다운 모드): 도주 외 각질은 1~10구간(코스를 24등분한 앞 10칸)에서 선두와 가까우면 감속한다.
-// 이 구간에서 속도(목표속도) 스킬이 발동하면 PDM이 풀린다. 마신은 혼자 달리는 시뮬레이션이라 이 효과를 넣지 않았고, 태그로만 알린다.
-function pdmTag(s) {
-  if (state.style === 1 || s.cat === 'pas') return '';
-  const b0 = skillBlocks(s)[0];
-  if (!b0 || !(b0[0] > 0)) return '';
-  const p = skillPos(s.id);
-  if (!p || !p.length) return '';
-  const D = courseById.get(state.courseId).dist, L = D * 10 / 24;
-  let w = 0, tot = 0;
-  for (const [a, b, q] of p) {
-    tot += q;
-    w += q * (b > a ? Math.max(0, Math.min(b, L) - a) / (b - a) : (a < L ? 1 : 0));
-  }
-  const r = tot ? w / tot : 0;
-  if (r < 0.5) return '';   // 절반 이상 이 구간에서 발동할 때만
-  const pc = Math.round(r * 100);
-  return `<span class="tag pdm" title="PDM 해제 구간(시작~${Math.round(L)}m, 10/24구간)에서 발동할 확률 ${pc}% · 앞 우마무스메와 가까워 감속(PDM) 중이면 풀어 준다. 마신에는 이 효과가 들어 있지 않음">PDM 해제${pc < 90 ? ' ' + pc + '%' : ''}</span>`;
 }
 
 function skillPos(sid, nth = 1) {
@@ -2310,7 +2289,118 @@ function renderSkt() {
   $('sktTotal').textContent = `${total.toLocaleString()}pt`;
   $('sktBase').textContent = total !== base ? base.toLocaleString() : '';
   $('sktKire').classList.toggle('on', st.kire); $('sktKire').setAttribute('aria-pressed', st.kire);
+  drawSktCard();
 }
+
+// ---- 이미지 카드: 초상화 · 목표 Pt · 담은 스킬(2열)만 그린다. 미리보기와 저장이 같은 canvas.
+// 하위 스킬(○ → ◎, 일반 → 금)은 게임처럼 상위 스킬 한 칸으로만 보인다.
+const SKT_IMG = new Map();
+function sktLoadImg(src) {
+  if (!SKT_IMG.has(src)) SKT_IMG.set(src, new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }));
+  return SKT_IMG.get(src);
+}
+function sktCardSkills(st = sktState()) {
+  const ids = st.sel.map(x => x[0]).filter(sid => SKILLS[sid]);
+  const lower = new Set();
+  for (const sid of ids) {
+    for (const lo of (skillPt(sid)?.chain || [])) lower.add(lo.id);
+    if (SKT_DOWN.has(sid)) lower.add(SKT_DOWN.get(sid));
+  }
+  const out = ids.filter(sid => !lower.has(sid));
+  // 맨 앞: 육성마 고유 스킬(항상) → 계승 스킬(담은 순서와 상관없이) → 나머지(담은 순서)
+  const u = UMA_BY_ID.get(sktNode().uma), uniq = u && SKILLS[u.uniq] ? [u.uniq] : [];
+  const inh = out.filter(sid => SKILLS[sid].kind === 'inherit');
+  return [...uniq, ...inh, ...out.filter(sid => SKILLS[sid].kind !== 'inherit' && !uniq.includes(sid))];
+}
+let sktDrawSeq = 0;
+async function drawSktCard() {
+  const seq = ++sktDrawSeq, cv = $('sktCanvas'); if (!cv || $('sktModal').hidden) return;
+  const st = sktState(), u = UMA_BY_ID.get(sktNode().uma), ids = sktCardSkills(st), { total, base } = sktSum(st);
+  const [face, ...icons] = await Promise.all([u && u.img ? sktLoadImg(IMG_ROOT + u.img) : null,
+    ...ids.map(sid => SKILLS[sid].icon ? sktLoadImg(IMG_ROOT + SKILLS[sid].icon) : null)]);
+  if (seq !== sktDrawSeq) return;
+  const W = 720, P = 22, BAR = 44, HEAD = BAR + 150, TH = 54, GAP = 10, COLW = (W - P * 2 - GAP) / 2;
+  const rows = Math.max(1, Math.ceil(ids.length / 2));
+  const H = HEAD + P + rows * TH + (rows - 1) * GAP + P, R = 2;
+  cv.width = W * R; cv.height = H * R;
+  const g = cv.getContext('2d'); g.setTransform(R, 0, 0, R, 0, 0);
+  const font = getComputedStyle(document.body).fontFamily;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  // 바탕 · 제목 띠
+  g.fillStyle = '#f7f4ec'; rr(0, 0, W, H, 18); g.fill();
+  const bg = g.createLinearGradient(0, 0, 0, BAR); bg.addColorStop(0, '#6cc04a'); bg.addColorStop(1, '#4f9f34');
+  g.fillStyle = bg; rr(0, 0, W, BAR, [18, 18, 0, 0]); g.fill();
+  g.fillStyle = '#fff'; g.font = `800 21px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('스킬 편성 미리보기', W / 2, BAR / 2 + 1); g.textAlign = 'left';
+  const hg = g.createLinearGradient(0, BAR, 0, HEAD); hg.addColorStop(0, '#fffdf6'); hg.addColorStop(1, '#efe8d6');
+  g.fillStyle = hg; g.fillRect(0, BAR, W, HEAD - BAR);
+  g.fillStyle = '#d9cfb4'; g.fillRect(0, HEAD - 1, W, 1);
+  // 초상화
+  const cx = P + 58, cy = BAR + (HEAD - BAR) / 2, cr = 56;
+  g.save(); g.beginPath(); g.arc(cx, cy, cr + 5, 0, Math.PI * 2); g.fillStyle = '#f4c542'; g.fill();
+  g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.clip();
+  if (face) { const s = Math.max(cr * 2 / face.width, cr * 2 / face.height); const w = face.width * s, h = face.height * s; g.drawImage(face, cx - w / 2, cy - h / 2, w, h); }
+  g.restore();
+  // 이름 (칭호는 작게 위에)
+  const tx = cx + cr + 28;
+  g.textBaseline = 'alphabetic';
+  if (u) {
+    g.fillStyle = '#8a7f66'; g.font = `600 15px ${font}`; g.fillText(`[${u.title}]`, tx, BAR + 40);
+    g.fillStyle = '#3d3a33'; g.font = `800 26px ${font}`; g.fillText(u.name, tx, BAR + 70);
+  } else {
+    g.fillStyle = '#9aa1ad'; g.font = `600 18px ${font}`; g.fillText('육성마를 고르세요', tx, BAR + 66);
+  }
+  // 목표 Pt · 원래 Pt(취소선) · 수완가
+  const py = BAR + 124;
+  g.fillStyle = '#5aa64b'; rr(tx, py - 24, 82, 30, 15); g.fill();
+  g.fillStyle = '#fff'; g.font = `800 15px ${font}`; g.textAlign = 'center'; g.fillText('목표 PT', tx + 41, py - 4); g.textAlign = 'left';
+  let x = tx + 96;
+  g.fillStyle = '#2f7a2a'; g.font = `800 38px ${font}`; g.fillText(total.toLocaleString(), x, py + 6);
+  x += g.measureText(total.toLocaleString()).width + 14;
+  if (base !== total) {
+    const bt = base.toLocaleString();
+    g.fillStyle = '#9a9184'; g.font = `600 20px ${font}`; g.fillText(bt, x, py + 2);
+    const bw = g.measureText(bt).width;
+    g.strokeStyle = '#9a9184'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 2, py - 5); g.lineTo(x + bw + 2, py - 5); g.stroke();
+    x += bw + 14;
+  }
+  if (st.kire) {
+    g.font = `800 14px ${font}`; const kw = g.measureText('수완가').width + 20;
+    g.fillStyle = '#fff3c4'; rr(x, py - 20, kw, 26, 13); g.fill();
+    g.strokeStyle = '#e9b53a'; g.lineWidth = 1; rr(x + .5, py - 19.5, kw - 1, 25, 13); g.stroke();
+    g.fillStyle = '#9a6a00'; g.fillText('수완가', x + 10, py - 2);
+  }
+  // 스킬 칸
+  g.textBaseline = 'middle';
+  if (!ids.length) { g.fillStyle = '#9aa1ad'; g.font = `500 17px ${font}`; g.fillText('담은 스킬이 없습니다', P + 8, HEAD + P + TH / 2); }
+  ids.forEach((sid, i) => {
+    const s = SKILLS[sid], x = P + (i % 2) * (COLW + GAP), y = HEAD + P + Math.floor(i / 2) * (TH + GAP);
+    const gr = g.createLinearGradient(x, 0, x + COLW, 0);
+    if (s.rarity === 'unique') { gr.addColorStop(0, '#fde7f6'); gr.addColorStop(.55, '#f3c8f0'); gr.addColorStop(1, '#c9b6ff'); }
+    else if (s.rarity === 'rare') { gr.addColorStop(0, '#fff3c4'); gr.addColorStop(1, '#ffc94a'); }
+    else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#d9dbea'); }
+    g.save(); g.shadowColor = 'rgba(60,60,90,.18)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+    g.fillStyle = gr; rr(x, y, COLW, TH, 9); g.fill(); g.restore();
+    g.strokeStyle = s.rarity === 'unique' ? '#d9a3e6' : s.rarity === 'rare' ? '#e9b53a' : '#c9cbe0'; g.lineWidth = 1; rr(x + .5, y + .5, COLW - 1, TH - 1, 9); g.stroke();
+    const ic = icons[i]; if (ic) g.drawImage(ic, x + 9, y + (TH - 36) / 2, 36, 36);
+    g.fillStyle = '#4a4458'; g.font = `700 17px ${font}`;
+    let nm = s.name; const maxW = COLW - 64;
+    while (nm.length > 1 && g.measureText(nm).width > maxW) nm = nm.slice(0, -1);
+    g.fillText(nm === s.name ? nm : nm.slice(0, -1) + '…', x + 54, y + TH / 2 + 1);
+  });
+}
+$('sktSave').addEventListener('click', async () => {
+  await drawSktCard();
+  const u = UMA_BY_ID.get(sktNode().uma);
+  $('sktCanvas').toBlob(b => {
+    if (!b) { toast('이미지를 만들지 못했습니다.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = `스킬편성_${u ? u.name.replace(/[\\/:*?"<>|\s]+/g, '_') : '육성마'}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+});
 function sktAdd(sid) {
   const st = sktState(), has = id => st.sel.some(x => x[0] === id);
   if (has(sid)) { sktRemove(sid); return; }
