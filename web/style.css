@@ -1155,3 +1155,13 @@ body.bp-nogain #bpNodes .fchip > b, body.bp-nogain #bpOvGrid .fchip > b { displa
 .home-hero { padding-top: 40px; padding-bottom: 36px; }
 /* 이어서 하기 버튼 글자가 길어도(① 서포트 카드 편성) 기준 서버까지 한 줄에 들어가도록 */
 .home-copy { max-width: 640px; }
+
+/* 장바구니: 서포트 카드 다음에 그 스킬을 가진 육성 우마무스메(초기·각성 스킬) */
+.own-umas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.own-umas .sub { font-size: 10.5px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+.own-uma { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 3px; border-radius: 999px; font-size: 11.5px;
+  background: #f4f1fb; border: 1px solid #ddd6f3; }
+.own-uma img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; object-position: top; background: #fff; }
+.own-rest { display: contents; }
+.own-rest[hidden] { display: none; }
+.own-more { border: 1px dashed #c4b5fd; background: #fff; color: #6d28d9; border-radius: 999px; font: inherit; font-size: 11px; padding: 2px 9px; cursor: pointer; }

@@ -2,6 +2,8 @@
 /* 트레센 공방(서폿카 편성기) — 데이터: window.COURSES / SKILLS / GAINS / CARDS (build/build_data.py 생성) */
 
 const IMG_CARD = '../umamusumedb-main/public/img/cards/';
+// 같은 경기장·노면·거리에 코스가 둘인 곳(니가타 2000, 교토 1400·1600)은 안쪽/바깥쪽 코스
+const laneTxt = c => c && c.lane ? ` ${c.lane}` : '';
 const IMG_ROOT = '../umamusumedb-main/public';
 const PAGE = 30;          // 랭킹 한 번에 보여줄 개수
 const PICK_PAGE = 60;     // 카드 선택창 한 번에 보여줄 개수
@@ -246,7 +248,7 @@ function renderCourseControls() {
   const surfaces = uniq(COURSES.filter(c => c.track === cur.track).map(c => c.surface));
   fillSelect($('selSurface'), surfaces, cur.surface);
   const dists = COURSES.filter(c => c.track === cur.track && c.surface === cur.surface);
-  fillSelect($('selDist'), dists.map(c => c.id), cur.id, id => { const c = courseById.get(Number(id)); return `${c.dist}m (${c.dtypeName})`; });
+  fillSelect($('selDist'), dists.map(c => c.id), cur.id, id => { const c = courseById.get(Number(id)); return `${c.dist}m${laneTxt(c)} (${c.dtypeName})`; });
   document.querySelectorAll('#segStyle button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === state.style));
   document.querySelectorAll('#segServer button').forEach(b => b.classList.toggle('on', b.dataset.v === state.server));
 }
@@ -877,6 +879,10 @@ function toggleCart(sid) {
 function onCartChange() {
   save(); renderRanking(); renderDeckSkills(); renderCardDetail('A'); renderCardDetail('B'); renderCart(); renderActRows(); renderCompare(); renderBp();
 }
+$('cartList').addEventListener('click', e => {
+  const b = e.target.closest('[data-own-more]'); if (!b) return;
+  b.nextElementSibling.hidden = false; b.remove();
+});
 $('btnClearCart').addEventListener('click', () => { state.cart = []; onCartChange(); });
 
 function serverOk(card) { return state.server === 'jp' || krOk(card.release); }
@@ -908,6 +914,16 @@ function skillOk(sid) {
 function inDeck(cardId, k = 'A') { return getDeck(k).some(d => d && d.id === cardId); }
 function sortCards(a, b) { return (b.card.rarity === 'SSR') - (a.card.rarity === 'SSR') || (b.card.release || '').localeCompare(a.card.release || ''); }
 
+/** 스킬을 초기·각성 스킬로 가진 육성 우마무스메(이 서버에 나온 것만, 최신순) → [{u, how}] */
+function skillOwnerUmas(sid) {
+  const out = [];
+  for (const u of window.UMAS || []) {
+    if (!umaServerOk(u)) continue;
+    const how = (u.own || []).includes(sid) ? '초기' : (u.awk || []).includes(sid) ? '각성' : '';
+    if (how) out.push({ u, how });
+  }
+  return out.sort((a, b) => (b.u.release || '').localeCompare(a.u.release || ''));
+}
 function renderCart() {
   const gains = currentGains();
   const owned = deckSkillMap();
@@ -938,7 +954,14 @@ function renderCart() {
         }).join('')
       : s.owner ? `<span class="src-uma" title="${s.kind === 'inherit' ? '이 우마무스메를 계승하면 얻는 스킬' : '이 우마무스메의 고유 스킬'}">
           <span class="lbl">${s.kind === 'inherit' ? '계승 원천' : '고유 스킬 보유'}</span>${esc(s.owner)}</span>`
-      : '<span class="muted">이 서버 조건에서 이 스킬을 주는 서포트 카드가 없습니다.</span>';
+      : '';
+    // 서포트 카드 다음: 이 스킬을 초기·각성 스킬로 가진 육성 우마무스메
+    const um = skillOwnerUmas(sid), UM_MAX = 8;
+    const chip = ({ u }) => `<span class="own-uma" title="${esc(u.name)} ${esc(u.title)}">
+        ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}${esc(u.name)}</span>`;
+    const umaHtml = um.length ? `<div class="own-umas"><span class="sub">보유 캐릭터 ${um.length}명</span>${um.slice(0, UM_MAX).map(chip).join('')}${um.length > UM_MAX
+        ? `<button class="own-more" data-own-more title="${esc(um.slice(UM_MAX).map(x => x.u.name).join(', '))}">외 ${um.length - UM_MAX}명</button><span class="own-rest" hidden>${um.slice(UM_MAX).map(chip).join('')}</span>` : ''}</div>` : '';
+    const srcAll = srcHtml || (umaHtml ? '' : '<span class="muted">이 서버 조건에서 이 스킬을 주는 서포트 카드가 없습니다.</span>');
     return `<div class="cart-item ${s.rarity}">
       <div class="ci-head">
         ${rarityPill(s)}<b>${esc(s.name)}</b>
@@ -948,7 +971,7 @@ function renderCart() {
         <b class="gain">${g !== undefined ? fmt(g) + ' 마신' : '—'}</b>
         <button data-remove="${sid}" title="빼기">✕</button>
       </div>
-      <div class="src-cards">${srcHtml}</div>
+      ${srcAll ? `<div class="src-cards">${srcAll}</div>` : ''}${umaHtml}
     </div>`;
   }).join('');
 
@@ -1160,7 +1183,7 @@ function renderCompare() {
         ${row('획득 가능 스킬', a.total, b.total)}
         ${row('금색 스킬', a.rare, b.rare)}
         ${row('이벤트 획득 스킬', a.event, b.event)}
-        ${row('마신 이득 있는 스킬', a.ranked, b.ranked, v => v, `${c.track} ${c.surface} ${c.dist}m · ${STYLE_NAME[state.style]}`)}
+        ${row('마신 이득 있는 스킬', a.ranked, b.ranked, v => v, `${c.track} ${c.surface} ${c.dist}m${laneTxt(c)} · ${STYLE_NAME[state.style]}`)}
         ${row('　그중 가속 스킬', a.acc, b.acc)}
         ${row('마신 이득 합계', a.gainSum, b.gainSum, fmt, '모든 획득 가능 스킬을 전부 배운다고 가정')}
         ${row('장바구니 스킬 커버', a.cart, b.cart, v => `${v}/${state.cart.length}`)}
@@ -1334,14 +1357,14 @@ function circle(x, y, t, color) {
 function renderCourse() {
   const c = courseById.get(state.courseId);
   const rot = c.rotation === 1 ? '우(시계)' : c.rotation === 2 ? '좌(반시계)' : '';
-  $('courseTitle').textContent = `${c.track} ${c.surface} ${c.dist}m (${c.dtypeName}) ${rot}`;
+  $('courseTitle').textContent = `${c.track} ${c.surface} ${c.dist}m${laneTxt(c)} (${c.dtypeName}) ${rot}`;
   $('courseMeta').textContent = `코너 ${c.corners} · 직선 ${c.straights}` + (c.lastStraight ? ` · 최종 직선 ${c.lastStraight}m` : '');
   const img = c.img || c.trackImg;
   $('courseImg').innerHTML = img
     ? `<a href="${IMG_COURSE}${encodeURIComponent(img)}" target="_blank" rel="noopener"><img src="${IMG_COURSE}${encodeURIComponent(img)}" alt="${esc(c.track)} 코스 평면도"></a>
        <figcaption>${c.img ? '코스 평면도' : '경기장 전체도 (이 거리 전용 평면도는 자료에 없음)'} · 클릭하면 크게 보기</figcaption>`
     : '<div class="noimg">이 경기장의 평면도가 자료에 없습니다.</div>';
-  $('courseMap').innerHTML = `<div class="map-row"><div class="map-side"><b>${c.dist}m</b><span>${c.surface} · ${rot || '-'}</span></div><div>${courseSvg(c)}</div></div>`;
+  $('courseMap').innerHTML = `<div class="map-row"><div class="map-side"><b>${c.dist}m${laneTxt(c)}</b><span>${c.surface} · ${rot || '-'}</span></div><div>${courseSvg(c)}</div></div>`;
   loadPos(c.id);
   renderActRows();
 }
