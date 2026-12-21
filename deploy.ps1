@@ -18,7 +18,8 @@ New-Item -ItemType Directory $out | Out-Null
 # (Windows tar는 한글 파일명을 풀지 못하므로 zip + .NET으로 풂)
 $zip = Join-Path $env:TEMP 'uma-deploy.zip'
 if (Test-Path $zip) { Remove-Item $zip }
-git archive --format=zip -o $zip HEAD
+# core.autocrlf=false: 저장소에 든 그대로(LF) 꺼냄 (Git for Windows 기본값 true면 CRLF로 바뀜)
+git -c core.autocrlf=false archive --format=zip -o $zip HEAD
 if ($LASTEXITCODE -ne 0) { throw "git archive 실패" }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::OpenRead($zip)
