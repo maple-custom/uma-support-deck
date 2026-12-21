@@ -4,6 +4,9 @@
 !/.nojekyll
 !/index.html
 !/README.md
+!/.gitattributes
+!/wrangler.jsonc
+!/deploy.ps1
 !/web/
 !/umamusumedb-main/
 /umamusumedb-main/*

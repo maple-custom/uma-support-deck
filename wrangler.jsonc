@@ -1,0 +1,19 @@
+// Cloudflare Workers 배포 설정 (정적 사이트, 서버 코드 없음)
+// 배포: powershell -ExecutionPolicy Bypass -File .\deploy.ps1
+// .deploy/ 는 deploy.ps1이 커밋된 파일(git archive HEAD)로 만드는 임시 폴더입니다.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "uma-studio",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./.deploy"
+  },
+  "routes": [
+    { "pattern": "uma-atelier.com", "custom_domain": true }
+  ],
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": {
+    "enabled": true
+  }
+}

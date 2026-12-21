@@ -11,6 +11,17 @@ python -m http.server 8765 --bind 127.0.0.1
 
 GitHub Pages에서는 저장소 루트의 `index.html`이 `web/index.html`로 바로 넘겨 줍니다.
 
+### 배포 (Cloudflare, uma-atelier.com)
+GitHub에 push해도 사이트는 바뀌지 않으므로 따로 배포합니다. Node.js가 필요하고, 처음 한 번 `npx wrangler login`으로 Cloudflare에 로그인합니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1          # 배포
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -DryRun  # 올리지 않고 점검만
+```
+- **커밋된 내용(HEAD)만** 올라갑니다. `git archive`로 `.deploy/`에 배포본을 만든 뒤 `wrangler deploy`를 실행하므로, 원천 데이터·빌드 스크립트·커밋하지 않은 변경은 올라가지 않습니다.
+- 설정은 `wrangler.jsonc`(Worker `uma-studio`, 정적 파일만, 도메인 uma-atelier.com)에 있습니다. `wrangler.jsonc`·`deploy.ps1`·`.gitattributes`는 배포본에서 빠집니다(`.gitattributes`의 `export-ignore`).
+- 배포본의 파일 수가 커밋과 다르면 멈춥니다(Windows 기본 `tar`가 한글 파일명을 풀지 못해 zip으로 풉니다).
+
 ### 저장소에 들어 있는 것
 웹사이트 구동에 필요한 파일만 올렸습니다(`.gitignore` 참고).
 - `web/` — 페이지(`index.html`, `app.js`, `style.css`), 빌드된 데이터(`web/data/`), 코스 평면도(`web/img/courses/`)

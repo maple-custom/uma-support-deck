@@ -1,0 +1,4 @@
+# 배포 설정 파일은 사이트에 올리지 않습니다 (deploy.ps1이 git archive로 배포본을 만듦)
+.gitattributes export-ignore
+wrangler.jsonc export-ignore
+deploy.ps1 export-ignore
