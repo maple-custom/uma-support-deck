@@ -23,6 +23,14 @@ const EFFECT = [
 const EFFECT_MAP = Object.fromEntries(EFFECT.map(([k, n, u]) => [k, { n, u }]));
 
 // ---------------------------------------------------------------- 인덱스
+// 진화 스킬(data/evo.js): 스킬 표·코스별 마신에 합친다. 발동 위치는 data/evo/코스ID.js(posOf)
+const EVO_OF = new Map();   // 우마무스메(의상) id → 진화 스킬 id들
+if (window.EVO) {
+  Object.assign(SKILLS, EVO.skills);
+  for (const [cid, rows] of Object.entries(EVO.gains)) if (GAINS[cid]) GAINS[cid].push(...rows);
+  for (const s of Object.values(EVO.skills)) for (const c of s.cards || []) { if (!EVO_OF.has(c)) EVO_OF.set(c, []); EVO_OF.get(c).push(s.id); }
+  for (const l of EVO_OF.values()) l.sort((a, b) => String(a).localeCompare(String(b)));   // (대도주)처럼 갈라 놓은 스킬(id 뒤에 숫자가 더 붙음)을 원래 스킬 바로 뒤로
+}
 const CARD_BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const SKILL_CARDS = new Map(); // skillId -> [{card, event}]
 for (const c of CARDS) {
@@ -30,12 +38,24 @@ for (const c of CARDS) {
   for (const s of c.event) pushMap(SKILL_CARDS, s, { card: c, event: true });
 }
 function pushMap(m, k, v) { if (!m.has(k)) m.set(k, []); m.get(k).push(v); }
+// ◎ 스킬은 ○ 스킬을 얻은 뒤 이어서 배우는 것이라 얻는 곳이 ○와 같다. 데이터에는 ○에만 적혀 있으므로 ◎를 ○로 바꿔 찾는다
+const UPPER_OF = new Map();   // ○ id → ◎ id
+const LOWER_OF = new Map();   // ◎ id → ○ id
+for (const s of Object.values(SKILLS)) {
+  const lo = s.kind === 'common' && /◎$/.test(s.name) && SKILLS[s.id + 1];
+  if (!lo || lo.name !== s.name.slice(0, -1) + '○') continue;
+  UPPER_OF.set(lo.id, s.id); LOWER_OF.set(s.id, lo.id);
+  if (SKILL_CARDS.has(lo.id)) SKILL_CARDS.set(s.id, SKILL_CARDS.get(lo.id));
+}
+const srcId = sid => LOWER_OF.get(sid) || sid;
+/** 부정적 스킬(×, 서투름, 버릇 등): 게임에서 보라색 아이콘을 쓰며 아이콘 번호가 4로 끝난다 */
+const isNegative = s => /4\.webp$/.test(s.icon || '');
 
 // ---------------------------------------------------------------- 상태
 const saved = (() => { try { return JSON.parse(localStorage.getItem('spk-state') || '{}'); } catch { return {}; } })();
 const emptyDeck = () => [null, null, null, null, null, null];
 const PILL = { rare: '금', normal: '흰', unique: '고유' };
-function rarityPill(s) { return s.evo ? '<span class="rarity-pill evo" title="계승 원천 우마무스메가 부모일 때 진화">진화</span>' : s.kind === 'inherit' ? '<span class="rarity-pill inherit">계승</span>' : `<span class="rarity-pill ${s.rarity}">${PILL[s.rarity] || '흰'}</span>`; }
+function rarityPill(s) { return s.kind === 'evo' ? '<span class="rarity-pill evo" title="육성마가 각성·초기 스킬을 진화시켜 얻는 스킬">진화</span>' : s.evo ? '<span class="rarity-pill evo" title="계승 원천 우마무스메가 부모일 때 진화">진화</span>' : s.kind === 'inherit' ? '<span class="rarity-pill inherit">계승</span>' : `<span class="rarity-pill ${s.rarity}">${PILL[s.rarity] || '흰'}</span>`; }
 const CAT_LABEL = { acc: '가속', spd: '속도', pas: '패시브' };
 const state = {
   deck: Array.isArray(saved.deck) && saved.deck.length === 6 ? saved.deck : emptyDeck(),
@@ -251,6 +271,7 @@ function renderCourseControls() {
   fillSelect($('selDist'), dists.map(c => c.id), cur.id, id => { const c = courseById.get(Number(id)); return `${c.dist}m${laneTxt(c)} (${c.dtypeName})`; });
   document.querySelectorAll('#segStyle button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === state.style));
   document.querySelectorAll('#segServer button').forEach(b => b.classList.toggle('on', b.dataset.v === state.server));
+  renderPvp();
 }
 function pickCourse(track, surface, dist) {
   let list = COURSES.filter(c => c.track === track);
@@ -275,6 +296,52 @@ $('segServer').addEventListener('click', e => {
   if (!$('pickerModal').hidden) { state.pickShown = PICK_PAGE; renderPicker(); }
   if (!$('umaModal').hidden) renderUmaPicker();
   toast(state.server === 'kr' ? '한섭 기준으로 카드·우마무스메·스킬을 보여 줍니다' : '일섭 기준(전체)으로 보여 줍니다');
+});
+// ---- 임박한 이벤트(챔피언스 미팅·리그 오브 히어로스·기능 시험·인자 연구): 고른 서버의 진행 중·예정 일정. 누르면 코스 조건에 적용(기능 시험·인자 연구는 코스 없음)
+// 처음에는 창 높이에 맞춰 2~4개만 보이고(sidebar.css) '더 보기'로 펼친다
+const PVP_KIND = { cm: '챔미', loh: 'LoH', exam: '기능시험', factor: '인자연구' }, PVP_FULL = { cm: '챔피언스 미팅', loh: '리그 오브 히어로스' };
+const PVP_SHOW = 10;
+let pvpAll = false;
+function pvpUpcoming() {
+  const n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const day = s => new Date(s + 'T00:00:00');
+  return (window.PVP || []).map(e => ({ e, t: e[state.server] })).filter(x => x.t && day(x.t.end) >= today)
+    .sort((a, b) => a.t.start.localeCompare(b.t.start)).slice(0, PVP_SHOW)
+    .map(x => ({ ...x, left: Math.round((day(x.t.start) - today) / 86400000) }));
+}
+function pvpDate(t) {
+  const [y, m, d] = t.start.split('-').map(Number), [y2, m2, d2] = t.end.split('-').map(Number);
+  const yy = y !== new Date().getFullYear() ? `${y}.` : '';
+  return t.rough ? `${y}년 ${t.rough}` : `${yy}${m}.${d} ~ ${y2 !== y ? y2 + '.' : ''}${m2}.${d2}`;
+}
+const pvpHead = (e, name, left) => `<span class="r1"><i>${PVP_KIND[e.kind]}</i><b>${esc(name)}</b><em${left <= 0 ? ' class="now"' : ''}>${left <= 0 ? '진행 중' : 'D-' + left}</em></span>`;
+function renderPvp() {
+  const list = pvpUpcoming();
+  $('pvpPanel').hidden = !list.length;
+  $('pvpPanel').classList.toggle('all', pvpAll);
+  $('pvpPanel').innerHTML = `<h2>임박한 이벤트<button type="button" class="pvp-more" aria-expanded="${pvpAll}">${pvpAll ? '접기' : '더 보기'}</button></h2>` + list.map(({ e, t, left }) => {
+    if (e.kind === 'exam' || e.kind === 'factor')       // 정해진 코스가 없어 이름과 날짜만
+      return `<div class="pvp-ev k-${e.kind}">${pvpHead(e, '', left)}
+      <span class="r2">${e.kind === 'exam' ? esc(e.name) + ' 시나리오' : '타키온의 인자연구 ' + esc(e.name)}</span>
+      <span class="r3">${pvpDate(t)}${t.est ? ' <u>예상</u>' : ''}</span></div>`;
+    const c = courseById.get(e.course), on = !!c && c.id === state.courseId;
+    const place = e.track ? `${e.track} ${e.surface} ${e.dist}m${e.lane ? ' ' + e.lane : ''}` : `${e.tbd} (경기장 미공개)`;
+    const info = [e.dtypeName, ...(e.cond || [])].filter(Boolean).join(' · ');
+    const tip = `${PVP_FULL[e.kind]} ${e.name}\n${pvpDate(t)}${t.est ? ' (예상)' : ''}\n${place}${info ? '\n' + info : ''}${e.noDebuff ? '\n디버프 스킬 발동 무효(진화·고유 제외)' : ''}\n${c ? '누르면 코스 조건에 적용' : '이 코스는 아직 마신 데이터가 없어 적용할 수 없습니다'}`;
+    return `<button type="button" class="pvp-ev k-${e.kind}${on ? ' on' : ''}"${c ? ` data-course="${c.id}"` : ' disabled'} aria-pressed="${on}" title="${esc(tip)}">
+      ${pvpHead(e, e.name, left)}
+      <span class="r2">${esc(place)}</span>
+      <span class="r3">${pvpDate(t)}${t.est ? ' <u>예상</u>' : ''}</span>
+      ${info ? `<span class="r3">${esc(info)}${e.noDebuff ? ' · <s>디버프</s>' : ''}</span>` : ''}
+    </button>`;
+  }).join('');
+}
+$('pvpPanel').addEventListener('click', e => {
+  if (e.target.closest('.pvp-more')) { pvpAll = !pvpAll; renderPvp(); $('pvpPanel').querySelector('.pvp-more').focus({ preventScroll: true }); return; }
+  const b = e.target.closest('[data-course]'); if (!b) return;
+  const c = courseById.get(Number(b.dataset.course));
+  if (c.id !== state.courseId) { state.courseId = c.id; onCourseChange(); $('pvpPanel').querySelector(`[data-course="${c.id}"]`)?.focus({ preventScroll: true }); }
+  toast(`코스 조건: ${c.track} ${c.surface} ${c.dist}m${laneTxt(c)} (${c.dtypeName})`);
 });
 function onCourseChange() {
   state.shown = PAGE; state.preview = null; save();
@@ -308,6 +375,53 @@ $('mainTabs').addEventListener('click', e => { const b = e.target.closest('butto
 $('brandHome').addEventListener('click', () => setTab('home'));
 
 // ---------------------------------------------------------------- 메인 화면
+// ---- 왼쪽 메뉴 숨기기/고정 (폭 761px 이상). 숨기면 화면 왼쪽 끝에 마우스를 대거나 손잡이를 누를 때만 밀려 나온다
+const SIDE_KEY = 'spk-side', sideWide = matchMedia('(min-width: 761px)');
+const sideBar = document.querySelector('.topbar');
+let sideTimer = 0;
+const sideHidden = () => sideWide.matches && document.body.classList.contains('side-hidden');
+function sidePeek(on) {
+  clearTimeout(sideTimer); sideTimer = 0;
+  document.body.classList.toggle('side-peek', on && sideHidden());
+  // 숨은 메뉴 안에 키보드 초점이 남지 않게
+  if (!on && sideHidden() && sideBar.contains(document.activeElement)) document.activeElement.blur();
+}
+function sideLeave(ms) { if (!sideTimer) sideTimer = setTimeout(() => sidePeek(false), ms); }
+function setSideHidden(hide) {
+  document.body.classList.toggle('side-hidden', hide);
+  localStorage.setItem(SIDE_KEY, hide ? 'hidden' : 'pinned');
+  sidePeek(false); sideLabel();
+}
+function sideLabel() {
+  const t = document.body.classList.contains('side-hidden') ? '메뉴 고정하기' : '메뉴 숨기기 — 왼쪽 끝에 마우스를 대면 다시 나옵니다';
+  $('sideBtn').title = t; $('sideBtn').setAttribute('aria-label', t);
+}
+document.body.classList.toggle('side-hidden', localStorage.getItem(SIDE_KEY) === 'hidden');
+sideLabel();
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('side-ready')));   // 첫 화면에서는 움직이지 않게
+$('sideBtn').addEventListener('click', () => setSideHidden(!document.body.classList.contains('side-hidden')));
+$('sideHandle').addEventListener('click', () => sidePeek(true));
+$('brandHome').addEventListener('click', () => sidePeek(false));
+document.addEventListener('mousemove', e => {
+  if (!sideHidden() || tour.i >= 0) return;
+  if (!document.body.classList.contains('side-peek')) {
+    if (e.clientX <= 8 && !e.buttons && !e.target.closest('.modal')) sidePeek(true);   // 끌어 옮기는 중이나 창이 떠 있을 때는 제외
+  } else if (sideBar.contains(e.target) || e.clientX <= 8) { clearTimeout(sideTimer); sideTimer = 0; }
+  else sideLeave(300);
+});
+// 마우스가 빠르게 움직여 창 왼쪽 밖으로 나가 버린 경우
+document.documentElement.addEventListener('mouseleave', e => {
+  if (!sideHidden() || tour.i >= 0 || e.buttons) return;
+  if (e.clientX <= 0 && !document.querySelector('.modal:not([hidden])')) sidePeek(true);
+  sideLeave(1200);
+});
+document.addEventListener('pointerdown', e => {
+  if (tour.i < 0 && document.body.classList.contains('side-peek') && !sideBar.contains(e.target) && !e.target.closest('#sideHandle')) sidePeek(false);
+});
+sideBar.addEventListener('focusin', () => { if (sideHidden()) sidePeek(true); });
+sideBar.addEventListener('focusout', e => { if (sideHidden() && tour.i < 0 && e.relatedTarget && !sideBar.contains(e.relatedTarget)) sidePeek(false); });
+sideBar.addEventListener('transitionend', e => { if (e.target === sideBar) tourPlace(); });
+
 let homeArtDone = false;
 function renderHome() {
   $('homeContinue').innerHTML = `이어서 하기 <b>${TAB_TITLE[state.lastTab]}</b> →`;
@@ -335,8 +449,8 @@ const TOUR = [
     body: '① 편성 → ② 마신표 → ③ 비교 편성 → ④ 청사진 순서로 쓰면 자연스러워요. 카드를 누르면 바로 그 화면으로 이동해요.' },
   { tab: 'home', sel: '#segServerHome', title: '기준 서버',
     body: '<b>한섭</b>은 일섭 출시일 + 1년 4개월로 계산한 출시분만, <b>일섭</b>은 전체 카드·우마무스메·스킬을 보여 줘요.' },
-  { tab: 'deck', sel: '#mainTabs', title: '상단 탭',
-    body: '메인 화면 밖에서는 이 탭으로 도구를 오가요. 편성·장바구니 등 작업 내용은 자동 저장돼요.' },
+  { tab: 'deck', sel: '#mainTabs', title: '도구 메뉴',
+    body: '메인 화면 밖에서는 이 메뉴로 도구를 오가요. 편성·장바구니 등 작업 내용은 자동 저장돼요.' },
   { tab: 'deck', sel: '.topbar .controls', title: '코스와 각질',
     body: '경기장·노면·거리·각질을 고르면 모든 탭의 스킬 이득(마신)이 이 조건으로 다시 계산돼요.' },
   { tab: 'deck', sel: '#slots', title: '서포트 카드 6장 편성',
@@ -389,6 +503,7 @@ function tourStart() {
 function tourEnd() {
   if (!tour.el || tour.el.hidden) return;
   tour.el.hidden = true; tour.i = -1; document.body.classList.remove('touring');
+  sidePeek(false);
   state.lastTab = tour.back;
   setTab('home');
 }
@@ -405,6 +520,7 @@ function tourGo(i) {
   pop.querySelector('[data-t="prev"]').disabled = i === 0;
   pop.querySelector('[data-t="next"]').textContent = i === TOUR.length - 1 ? '마치기 ✓' : '다음 →';
   const t = st.sel && document.querySelector(st.sel);
+  sidePeek(!!(t && sideBar.contains(t)));     // 숨겨 둔 메뉴를 설명할 때는 꺼내서 보여 준다
   if (t && t.getBoundingClientRect().height > 0)    // 화면보다 큰 요소는 위쪽부터 보이게
     t.scrollIntoView({ block: t.offsetHeight > innerHeight * 0.7 ? 'start' : 'center', inline: 'nearest' });
   tourPlace();
@@ -414,7 +530,8 @@ function tourPlace() {
   if (tour.i < 0) return;
   const st = TOUR[tour.i], hole = tour.el.querySelector('.tour-hole'), pop = tour.el.querySelector('.tour-pop');
   const t = st.sel && document.querySelector(st.sel);
-  const r = t && t.getBoundingClientRect();
+  let r = t && t.getBoundingClientRect();
+  if (r && sideWide.matches && sideBar.contains(t)) r = new DOMRect(r.left - sideBar.getBoundingClientRect().left, r.top, r.width, r.height);   // 밀려 나오는 중이어도 다 나온 자리 기준
   const vw = innerWidth, vh = innerHeight, pad = 6, gap = 12;
   if (!r || !r.width) {          // 짚을 요소가 없으면 화면 가운데
     hole.classList.add('none');
@@ -593,17 +710,20 @@ function skillMatches(s, q) { const n = normQ(q); return !n || normQ(s.name).inc
 //   …1 금·◎ → …2 (흰·○)   …2·…3 금 → 바로 앞 id (터다지기→만반의 준비, 단거리 직선○→자전일섬)   …4 금(~의 귀신 등) → …1 ◎ → …2 ○
 function skillLower(s) {
   if (!s || s.kind !== 'common') return null;
+  if (s.id === 204942) return SKILLS[204943] || null;   // 섬각기예는 서 → 파 → 급 3단계
   const d = s.id % 10, rare = s.rarity === 'rare';
   const lo = d === 1 ? SKILLS[s.id + 1] : rare && (d === 2 || d === 3) ? SKILLS[s.id - 1] : rare && d === 4 ? SKILLS[s.id - 3] : null;
   return lo && lo.kind === 'common' && lo.rarity === 'normal' && lo.pt && !/×$/.test(lo.name) ? lo : null;
 }
 function skillPt(sid) {
-  const s = SKILLS[sid]; if (!s || !s.pt) return null;
+  const s = SKILLS[sid];
+  if (s && s.kind === 'evo') { const p = skillPt(s.from); return p && { ...p, evoFrom: SKILLS[s.from].name }; }   // 진화에는 Pt가 들지 않는다: 진화 전 스킬의 Pt
+  if (!s || !s.pt) return null;
   const chain = [];
   for (let lo = skillLower(s); lo && chain.length < 3; lo = skillLower(lo)) chain.push(lo);
   return { total: s.pt + chain.reduce((a, x) => a + x.pt, 0), own: s.pt, chain };
 }
-const ptTitle = p => p.chain.length
+const ptTitle = p => p.evoFrom ? `진화 전 스킬 '${esc(p.evoFrom)}'을(를) 배우는 데 필요한 Pt ${p.total} (힌트 할인 전)` : p.chain.length
   ? `필요 스킬 Pt ${p.total} = ${p.chain.slice().reverse().map(x => `${esc(x.name)} ${x.pt}`).join(' + ')} + 이 스킬 ${p.own} (힌트 할인 전)`
   : `필요 스킬 Pt ${p.total} (힌트 할인 전)`;
 /** 100pt당 마신 */
@@ -621,17 +741,17 @@ function rankingList(cat, forTab = false) {
   const out = [];
   for (const [sid, g] of gains) {
     const s = SKILLS[sid];
-    if (!s || !s.cat || !skillOk(sid)) continue;
+    if (!s || !s.cat || isNegative(s) || !skillOk(sid)) continue;
     if (s.cat !== cat && (forTab || !q)) continue;  // 검색 중에는 가속·속도·패시브 탭 구분 없이 보여 줌
     if (!q && (s.kind || 'common') !== kind) continue;  // 검색어가 있으면 공용·계승·고유 전체에서 찾음
     if (rar !== 'all' && s.rarity !== rar) continue;
-    if (onlyOwned && !owned.has(sid)) continue;
-    if (notOwned && owned.has(sid)) continue;
+    if (onlyOwned && !owned.has(srcId(sid))) continue;
+    if (notOwned && owned.has(srcId(sid))) continue;
     if (hideDyn && s.tags.includes('dyn')) continue;
     if (condSel.size && !(s.tags.includes('dyn') && condWords(s).some(w => condSel.has(w)))) continue;
     if (q && !skillMatches(s, q)) continue;
     const p = skillPt(sid);
-    out.push({ s, g, owned: owned.has(sid), p, e: ptEff(g, p) });
+    out.push({ s, g, owned: owned.has(srcId(sid)), p, e: ptEff(g, p) });
   }
   out.sort((a, b) => (rankSort === 'eff' ? (b.e ?? -Infinity) - (a.e ?? -Infinity) : 0)   // Pt가 없는 고유 스킬은 맨 뒤
     || b.g - a.g || (b.s.rarity === 'rare') - (a.s.rarity === 'rare') || a.s.name.localeCompare(b.s.name, 'ko'));
@@ -646,7 +766,7 @@ function renderRanking() {
   const q = $('rankSearch').value.trim();
   // 검색어에 맞지만 이 코스·각질에서는 발동하지 않는 스킬(각질·거리·경기장 조건 등)도 아래에 보여 준다
   const gainsNow = currentGains();
-  const off = q ? Object.values(SKILLS).filter(s => s.cat && !gainsNow.has(s.id) && skillOk(s.id) && skillMatches(s, q))
+  const off = q ? Object.values(SKILLS).filter(s => s.cat && !isNegative(s) && !gainsNow.has(s.id) && skillOk(s.id) && skillMatches(s, q))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko')) : [];
   const eff = rankSort === 'eff';
   const max = list.length ? Math.max(eff ? (list[0].e ?? 0) : list[0].g, 0.01) : 1;
@@ -660,6 +780,7 @@ function renderRanking() {
       s.tags.includes('inferred') ? '<span class="tag inferred">추정</span>' : '',
       s.tags.includes('nopos') ? '<span class="tag nopos">시점 불명</span>' : '',
       s.tags.includes('twice') ? `<span class="tag twice" title="레이스 중 ${s.times || 2}번 발동 (발동 위치에서 2회째 파랑, 3회째 초록)">${s.times || 2}회 발동</span>` : '',
+      s.mix ? '<span class="tag enh" title="발동한 지점에 따라 효과가 강화됩니다. 마신은 강화·기본을 발동 비율대로 합산한 값이고, 발동 위치에서 강화된 채 발동하는 구간은 분홍색입니다">구간 강화</span>' : '',
       (s.sa || (s.fx && s.fx.some(f => f[4]))) ? '<span class="tag spurt" title="전력 스퍼트 중 가속도 상승(뻗어 나간다)">전력 스퍼트</span>' : '',
       lateDelayTag(s),
     ].join('');
@@ -670,7 +791,7 @@ function renderRanking() {
       ${s.icon ? `<img class="sk-icon" src="${IMG_ROOT}${s.icon}" alt="" loading="lazy">` : '<span></span>'}
       <div class="main">
         <div class="title">${rarityPill(s)}<b>${esc(s.name)}</b>${tags}</div>
-        <div class="meta">${s.owner ? esc(s.owner) + ' · ' : ''}${esc(effT)} · ${esc(s.zone || '')}</div>
+        <div class="meta">${s.owner ? esc(s.owner) + ' · ' : ''}${esc(effT)} · ${esc(s.zone || (s.kind === 'evo' ? s.desc : ''))}</div>
       </div>
       <div class="gain">${hasEvent(s) ? '<span class="ev-mark" title="사건 조건이 맞아 발동했을 때의 마신">조건 충족 시</span>' : ''}${eff ? (x.e != null ? `${fmt(x.e)}<small> /100pt</small>` : '<small>Pt 없음</small>') : fmt(x.g) + ' 마신'}
         <div class="pt"${x.p ? ` title="${ptTitle(x.p)}"` : ''}>${eff ? fmt(x.g) + ' 마신 · ' : ''}${x.p ? `${x.p.total}pt` : (s.kind === 'unique' ? '고유' : '')}</div>
@@ -686,7 +807,7 @@ function renderRanking() {
         ${s.icon ? `<img class="sk-icon" src="${IMG_ROOT}${s.icon}" alt="" loading="lazy">` : '<span></span>'}
         <div class="main">
           <div class="title">${rarityPill(s)}<b>${esc(s.name)}</b><span class="tag cat-${s.cat}">${CAT_LABEL[s.cat]}</span></div>
-          <div class="meta">${s.owner ? esc(s.owner) + ' · ' : ''}${esc(effText(s))} · ${esc(s.zone || s.env || '')}</div>
+          <div class="meta">${s.owner ? esc(s.owner) + ' · ' : ''}${esc(effText(s))} · ${esc(s.zone || s.env || (s.kind === 'evo' ? s.desc : ''))}</div>
         </div>
         <div class="gain off-note">발동 안 함</div>
         <button class="cart-btn" title="장바구니">${inCart ? '✓' : '＋'}</button>
@@ -730,7 +851,7 @@ function renderCondChips() {
   const cnt = {}, kind = $('rankKind').value;
   for (const [sid] of currentGains()) {
     const s = SKILLS[sid];
-    if (s && s.cat && s.tags.includes('dyn') && skillOk(sid) && (s.kind || 'common') === kind) for (const w of condWords(s)) cnt[w] = (cnt[w] || 0) + 1;
+    if (s && s.cat && !isNegative(s) && s.tags.includes('dyn') && skillOk(sid) && (s.kind || 'common') === kind) for (const w of condWords(s)) cnt[w] = (cnt[w] || 0) + 1;
   }
   const chip = w => `<button class="cond-chip${condSel.has(w) ? ' on' : ''}${cnt[w] ? '' : ' zero'}" data-w="${w}">${w}<i>${cnt[w] || 0}</i></button>`;
   $('condChips').innerHTML = `<div class="grp"><span>순위</span>${RANK_WORDS.map(chip).join('')}</div>
@@ -894,20 +1015,36 @@ const SKILL_RELEASED_WITH = {
   204622: 114101,   // 연면 ← 에피파네이아
   204452: 113601,   // 성녀의 시련 ← 레드 디자이어
 };
+// 시나리오 일본 출시일 → 이름 (장바구니의 얻는 곳에 표시)
+const SCEN_NAME = {
+  '2021-02-24': 'URA', '2021-08-30': '아오하루배', '2022-02-24': '클라이맥스', '2022-08-24': '그랜드 라이브', '2023-02-24': '그랜드 마스터즈',
+  '2023-08-24': "L'Arc", '2024-02-24': 'U.A.F.', '2024-06-26': '풍식제', '2024-10-29': '메카 우마무스메', '2025-02-24': 'Legends',
+  '2025-06-27': '무인도', '2025-10-29': '온천향', '2026-02-24': 'Dreams', '2026-06-29': '트레센켄', '2026-10-26': '준대제',
+};
+// 카드·우마무스메로는 언제 들어왔는지 알 수 없는 스킬(이미 나온 우마무스메에 나중에 추가된 것 등) → 처음 추가된 일본 날짜. 한섭에서는 그 업데이트가 들어올 때까지 숨긴다
+const SKILL_ADDED = {
+  204262: '2026-03-30',   // 별의 반짝임 (각성 Lv6 추가: 스페셜 위크부터)
+  204942: '2026-11-30',   // 섬각기예・파 (주는 곳 기록 없음)
+};
 const SKILL_OK = new Map();
 let SKILL_UMAS = null;
 function skillOk(sid) {
   if (state.server === 'jp') return true;
   if (SKILLS[sid] && SKILLS[sid].evo) return skillOk(SKILLS[sid].evo);
+  if (SKILLS[sid] && SKILLS[sid].kind === 'evo') {
+    // 진화 스킬: 그 의상(시나리오)이 한섭에 있고, 이미 나온 의상이면 한국어판이 있는 스킬만(나중에 일섭에 추가된 것 제외)
+    const s = SKILLS[sid], us = (s.cards || []).map(c => UMA_BY_ID.get(c)).filter(Boolean);
+    return s.scen ? krOk(s.scen) && !s.jpOnly : us.some(u => krOk(u.release) && (!isKr(u.release) || !s.jpOnly));
+  }
   if (SKILL_OK.has(sid)) return SKILL_OK.get(sid);
   if (!SKILL_UMAS) {
     SKILL_UMAS = new Map();
-    for (const u of window.UMAS || []) for (const x of [u.uniq, u.inh, ...(u.own || []), ...(u.awk || [])]) if (x) pushMap(SKILL_UMAS, x, u);
+    for (const u of window.UMAS || []) for (const x of [u.uniq, u.uniqLow, u.inh, ...(u.own || []), ...(u.awk || [])]) if (x) pushMap(SKILL_UMAS, x, u);
   }
-  const cards = SKILL_CARDS.get(sid) || [], umas = (SKILL_UMAS.get(sid) || []).slice();
+  const cards = SKILL_CARDS.get(sid) || [], umas = (SKILL_UMAS.get(srcId(sid)) || []).slice();
   if (SKILL_RELEASED_WITH[sid] && UMA_BY_ID.has(SKILL_RELEASED_WITH[sid])) umas.push(UMA_BY_ID.get(SKILL_RELEASED_WITH[sid]));
   const scen = SKILLS[sid] && SKILLS[sid].scen;
-  const ok = (scen ? krOk(scen) : !cards.length && !umas.length) || cards.some(x => serverOk(x.card)) || umas.some(umaServerOk);
+  const ok = (SKILL_ADDED[sid] ? krOk(SKILL_ADDED[sid]) : scen ? krOk(scen) : !cards.length && !umas.length) || cards.some(x => serverOk(x.card)) || umas.some(umaServerOk);
   SKILL_OK.set(sid, ok);
   return ok;
 }
@@ -916,6 +1053,7 @@ function sortCards(a, b) { return (b.card.rarity === 'SSR') - (a.card.rarity ===
 
 /** 스킬을 초기·각성 스킬로 가진 육성 우마무스메(이 서버에 나온 것만, 최신순) → [{u, how}] */
 function skillOwnerUmas(sid) {
+  sid = srcId(sid);
   const out = [];
   for (const u of window.UMAS || []) {
     if (!umaServerOk(u)) continue;
@@ -929,7 +1067,7 @@ function renderCart() {
   const owned = deckSkillMap();
   $('cartCount').textContent = state.cart.length ? `${state.cart.length}개` : '';
   const total = state.cart.reduce((a, s) => a + (gains.get(s) || 0), 0);
-  const ownedCnt = state.cart.filter(s => owned.has(s)).length;
+  const ownedCnt = state.cart.filter(s => owned.has(srcId(s))).length;
   $('cartSummary').innerHTML = state.cart.length ? `
     <div class="box"><b>${fmt(total)}</b><span>마신 합계 (이 코스·${STYLE_NAME[state.style]})</span></div>
     <div class="box"><b>${ownedCnt} / ${state.cart.length}</b><span>현재 편성으로 획득 가능</span></div>` : '';
@@ -952,21 +1090,27 @@ function renderCart() {
             ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}<span class="lbl">${s.evo ? '부모로 두면 진화' : '계승 원천'}</span>${esc(u.name)}
             <span class="muted">${esc(u.title)}</span><span class="go">${at.length ? `청사진 ${at.join('·')}` : '청사진에 배치 ›'}</span></span>`;
         }).join('')
+      : s.kind === 'evo' ? ((s.cards || []).map(c => UMA_BY_ID.get(c)).filter(Boolean).map(u => `<span class="src-uma" title="이 우마무스메를 육성할 때 진화시켜 얻는 스킬">
+          ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}<span class="lbl evo">진화 스킬 보유</span>${esc(u.name)} <span class="muted">${esc(u.title)}</span></span>`).join('')
+          || `<span class="src-uma"><span class="lbl evo">진화 스킬 보유</span>${esc(s.owner)}</span>`)
+          + (SKILLS[s.from] ? `<span class="src-uma"><span class="lbl">진화 전</span>${esc(SKILLS[s.from].name)}</span>` : '')
       : s.owner ? `<span class="src-uma" title="${s.kind === 'inherit' ? '이 우마무스메를 계승하면 얻는 스킬' : '이 우마무스메의 고유 스킬'}">
           <span class="lbl">${s.kind === 'inherit' ? '계승 원천' : '고유 스킬 보유'}</span>${esc(s.owner)}</span>`
       : '';
+    const scenHtml = s.kind !== 'evo' && s.scen && SCEN_NAME[s.scen] && (state.server === 'jp' || krOk(s.scen))
+      ? `<span class="src-uma"><span class="lbl">육성 시나리오</span>${SCEN_NAME[s.scen]} 시나리오</span>` : '';
     // 서포트 카드 다음: 이 스킬을 초기·각성 스킬로 가진 육성 우마무스메
     const um = skillOwnerUmas(sid), UM_MAX = 8;
     const chip = ({ u }) => `<span class="own-uma" title="${esc(u.name)} ${esc(u.title)}">
         ${u.img ? `<img src="${IMG_ROOT}${u.img}" alt="" loading="lazy">` : ''}${esc(u.name)}</span>`;
     const umaHtml = um.length ? `<div class="own-umas"><span class="sub">보유 캐릭터 ${um.length}명</span>${um.slice(0, UM_MAX).map(chip).join('')}${um.length > UM_MAX
         ? `<button class="own-more" data-own-more title="${esc(um.slice(UM_MAX).map(x => x.u.name).join(', '))}">외 ${um.length - UM_MAX}명</button><span class="own-rest" hidden>${um.slice(UM_MAX).map(chip).join('')}</span>` : ''}</div>` : '';
-    const srcAll = srcHtml || (umaHtml ? '' : '<span class="muted">이 서버 조건에서 이 스킬을 주는 서포트 카드가 없습니다.</span>');
+    const srcAll = srcHtml + scenHtml || (umaHtml ? '' : '<span class="muted">이 서버 조건에서 이 스킬을 주는 서포트 카드가 없습니다.</span>');
     return `<div class="cart-item ${s.rarity}">
       <div class="ci-head">
         ${rarityPill(s)}<b>${esc(s.name)}</b>
         ${s.cat ? `<span class="tag cat-${s.cat}">${CAT_LABEL[s.cat]}</span>` : ''}
-        ${owned.has(sid) ? '<span class="tag owned">편성 보유</span>' : ''}
+        ${owned.has(srcId(sid)) ? '<span class="tag owned">편성 보유</span>' : ''}
         <span class="sp"></span>
         <b class="gain">${g !== undefined ? fmt(g) + ' 마신' : '—'}</b>
         <button data-remove="${sid}" title="빼기">✕</button>
@@ -1083,9 +1227,9 @@ function pickerList() {
   let list = CARDS.filter(c => serverOk(c) && (pickType === 'all' || c.type === pickType) && (rar === 'all' || c.rarity === rar));
   if (q) {
     list = list.filter(c => (c.name + ' ' + c.title + ' ' + c.nameJp + ' ' + c.nameEn).toLowerCase().includes(q) ||
-      [...c.hint, ...c.event].some(s => SKILLS[s] && SKILLS[s].name.toLowerCase().includes(q)));
+      [...c.hint, ...c.event].some(s => [s, UPPER_OF.get(s)].some(x => SKILLS[x] && SKILLS[x].name.toLowerCase().includes(q))));
   }
-  const hits = c => [...c.hint, ...c.event].filter(s => state.cart.includes(s)).length;
+  const hits = c => state.cart.filter(s => c.hint.includes(srcId(s)) || c.event.includes(srcId(s))).length;
   if (sort === 'new') list.sort((a, b) => (b.release || '').localeCompare(a.release || '') || b.id - a.id);
   else if (sort === 'old') list.sort((a, b) => (a.release || '').localeCompare(b.release || '') || a.id - b.id);
   else if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -1114,6 +1258,7 @@ function renderPicker() {
   if (noCard.length) {
     const why = sk => (sk.kind === 'inherit' ? `계승 스킬 — ${esc(sk.owner || '')} 인자로 얻음`
       : sk.kind === 'unique' ? `고유 스킬 — ${esc(sk.owner || '')}`
+      : sk.kind === 'evo' ? `진화 스킬 — ${esc(sk.owner || '')}${SKILLS[sk.from] ? ` (진화 전: ${esc(SKILLS[sk.from].name)})` : ''}`
       : '서포트 카드로는 얻을 수 없는 스킬(시나리오·이벤트 등)');
     $('pickGrid').insertAdjacentHTML('afterbegin', `<div class="pick-nocard" style="grid-column:1/-1">
       ${noCard.slice(0, 6).map(sk => `<div><b>${esc(sk.name)}</b> <span class="muted">${why(sk)}</span></div>`).join('')}
@@ -1164,8 +1309,8 @@ function renderCompare() {
       ranked: ranked.length,
       acc: ranked.filter(s => SKILLS[s].cat === 'acc').length,
       gainSum: ranked.reduce((a, s) => a + gains.get(s), 0),
-      cart: state.cart.filter(s => m.has(s)).length,
-      cartGain: state.cart.filter(s => m.has(s)).reduce((a, s) => a + (gains.get(s) || 0), 0),
+      cart: state.cart.filter(s => m.has(srcId(s))).length,
+      cartGain: state.cart.filter(s => m.has(srcId(s))).reduce((a, s) => a + (gains.get(s) || 0), 0),
     };
   };
   const a = stat(mA), b = stat(mB);
@@ -1193,7 +1338,7 @@ function renderCompare() {
 
   // --- 스킬 차이 목록
   const filt = sid => SKILLS[sid] && (cmp.filter === 'all' || (cmp.filter === 'ranked' && gains.has(sid)) ||
-    (cmp.filter === 'cart' && state.cart.includes(sid)));
+    (cmp.filter === 'cart' && state.cart.some(x => srcId(x) === sid)));
   const sortFn = (x, y) => (gains.get(y) ?? -1) - (gains.get(x) ?? -1) ||
     (SKILLS[y].rarity === 'rare') - (SKILLS[x].rarity === 'rare') || SKILLS[x].name.localeCompare(SKILLS[y].name, 'ko');
   const onlyB = [...mB.keys()].filter(s => !mA.has(s) && filt(s)).sort(sortFn);
@@ -1374,9 +1519,17 @@ function loadPos(cid) {
   const sc = document.createElement('script');
   sc.id = 'pos-' + cid;
   sc.src = `data/pos/${cid}.js`;
+  if (window.EVO) {
+    const se = document.createElement('script');
+    se.src = `data/evo/${cid}.js`;
+    se.onload = () => { if (state.courseId === cid) { renderActRows(); if (!$('tabRace').hidden) renderRanking(); } };
+    document.head.appendChild(se);
+  }
   sc.onload = () => { if (state.courseId === cid) { renderActRows(); if (!$('tabRace').hidden) renderRanking(); } };   // 지연발동 표시도 발동 위치를 쓴다
   document.head.appendChild(sc);
 }
+/** 이 코스의 발동 위치 표. 진화 스킬은 따로 받은 파일을 쓴다 */
+const posOf = s => ((s && s.kind === 'evo' ? window.EVOPOS : window.POS) || {})[state.courseId];
 // 초록 패시브 능력치 [스피드, 스태미나, 파워, 근성, 지능]
 const STAT_NAME = ['스피드', '스태미나', '파워', '근성', '지능'];
 // 효과 한 덩어리 [목표속도, 현재속도, 가속, 지속, 스퍼트 가속] → 글
@@ -1393,7 +1546,8 @@ function effOne(e) {
 function skillBlocks(s) {
   if (!s.fx) return [[s.tv, s.cv, s.ac, s.dur, s.sa || 0]];
   const has = f => f[0] || f[1] || f[2] || f[4];
-  const all = (window.POS || {})[state.courseId];
+  if (s.mix) return [s.fx[skillPos(s.id, 'e') ? 0 : 1].slice(0, 5)];
+  const all = posOf(s);
   const v = all && all.v && all.v[s.id];
   const sel = Array.isArray(v) ? v[state.style - 1] : v;
   let picks;
@@ -1414,9 +1568,12 @@ function skillBlocks(s) {
 }
 
 function effText(s) {
-  if (s.cat === 'pas') return s.pas.map((v, i) => v ? `${STAT_NAME[i]} ${v > 0 ? '+' : ''}${v}` : '').filter(Boolean).join(' · ') + ' (상시)';
+  const stat = p => p.map((v, i) => v ? `${STAT_NAME[i]} ${v > 0 ? '+' : ''}${v}` : '').filter(Boolean).join(' · ');
+  const dl = s.delay ? ` · 출발 지연 ${s.delay > 0 ? '감소' : '증가'}` : '';
+  if (s.cat === 'pas') return stat(s.pas) + (s.pas2 ? ` (코스에 따라 ${stat(s.pas2)})` : '') + dl + ' (상시)';
+  if (s.mix) return `강화 ${effOne(s.fx[0])} / 기본 ${effOne(s.fx[1])}`;
   // 여러 번 발동하는 스킬은 효과도 발동 순서대로 ' / '로 이어서
-  return skillBlocks(s).map(effOne).join(' / ') || effOne([s.tv, s.cv, s.ac, s.dur, s.sa || 0]);
+  return (s.stat ? stat(s.stat) + ' (상시) / ' : '') + (skillBlocks(s).map(effOne).join(' / ') || effOne([s.tv, s.cv, s.ac, s.dur, s.sa || 0])) + dl;
 }
 
 // 가속 스킬이 늘 같은 지점에서 발동(위치가 한 점)하는데 그 지점이 종반 시작(코스 2/3)보다 뒤면 'n m 지연발동'.
@@ -1435,14 +1592,14 @@ function lateDelayTag(s) {
   return `<span class="tag delay" title="종반 시작(${Math.round(late)}m)보다 ${m}m 뒤인 ${p[0][0]}m 지점에서 발동">${m}m 지연발동</span>`;
 }
 
-function skillPos(sid, nth = 1) {
-  const all = (window.POS || {})[state.courseId];
+function skillPos(sid, nth = 1) {   // nth: 1·2·3회째, 'e' = 강화된 채 발동한 위치(구간 강화 스킬)
+  const all = posOf(SKILLS[sid]);
   if (!all) return undefined;           // 아직 불러오는 중
   // {d: 분포 표, s: {스킬ID: 번호 | [도주,선행,선입,추입 번호]}, s2: 2회째 발동, s3: 3회째 발동(같은 모양)}
-  const r = (nth === 1 ? all.s : all['s' + nth] || {})[sid];
+  const r = (nth === 1 ? all.s : all[nth === 'e' ? 'e' : 's' + nth] || {})[sid];
   if (r === undefined) return null;     // 이 코스에서 발동하지 않음
   const i = Array.isArray(r) ? r[state.style - 1] : r;
-  return i === null ? null : all.d[i];
+  return i === null || i === undefined ? null : all.d[i];
 }
 
 function renderActRows() {
@@ -1493,7 +1650,18 @@ function renderActRows() {
       const T1 = ((blocks[0] || [])[3] || s.dur) * D / 1000;
       const bars = mkBars(segs, (blocks[0] || [])[3] || s.dur, '', more.length ? '1회째 ' : '') +
         more.map(([n, l]) => mkBars(l, (blocks[n - 1] || [])[3] || s.dur, n === 2 ? ' second' : ' third', n + '회째 ')).join('');
-      body = `<span class="info">${more.length ? '1회째 ' : ''}${where}<b>${T1.toFixed(1)}초 지속</b>${whereN}</span>${bars}`;
+      // 구간 강화 스킬: 강화된 채 발동한 몫을 같은 막대 위에 분홍색으로 겹친다(높이 = 그 구간에서 강화된 비율)
+      const enh = s.mix && skillPos(sid, 'e');
+      let enhBars = '', enhTxt = '';
+      if (enh && enh.length) {
+        enhBars = enh.map(([a, b, p]) => {
+          const all = segs.find(x => x[0] === a && x[1] === b), r = all ? Math.min(1, p / all[2]) : 1;
+          return `<span class="bar enh" style="left:${pct(a, D)}%;width:${Math.max(0.4, pct(b, D) - pct(a, D))}%;height:${(9 * r).toFixed(1)}px"
+            title="강화 발동 ${a}m–${b}m · ${Math.round(p * 100)}%"></span>`;
+        }).join('');
+        enhTxt = `<i class="we">강화 발동 ${Math.min(100, Math.round(enh.reduce((x, y) => x + y[2], 0) * 100))}%</i>`;
+      } else if (s.mix) enhTxt = '<i class="we off">이 코스·' + STYLE_NAME[state.style] + '에서는 강화 없음</i>';
+      body = `<span class="info">${more.length ? '1회째 ' : ''}${where}<b>${T1.toFixed(1)}초 지속</b>${whereN}${enhTxt}</span>${bars}${enhBars}`;
     }
     return `<div class="act-row${showPreview && sid === state.preview ? ' preview' : ''}">
       <div class="an bg-${s.rarity}">${esc(s.name)}<small>${g !== undefined ? fmt(g) + ' 마신' : '—'}${showPreview && sid === state.preview ? ' · 미리보기' : ''}</small></div>
@@ -2042,11 +2210,11 @@ function renderBpModal() {
   if (!wide) {
     const grp = (title, ids) => (ids = ids.filter(sid => SKILLS[sid])).length
       ? `<div class="bp-group">${title} ${ids.length}개</div>` + ids.map(sid => bpSkillRow(sid, {})).join('') : '';
-    const evo = u && u.evo && u.evo.length ? `<div class="bp-group">진화 스킬 ${u.evo.length}개 <span class="muted">마신 계산 대상 아님</span></div>` +
-      u.evo.map(e => `<div class="bp-evo-row" title="${esc(e.desc)}">${e.icon ? `<img src="${IMG_ROOT}${e.icon}" alt="">` : '<span></span>'}
-        <div><b>${esc(e.name)}</b><span>${esc(e.desc)}</span></div></div>`).join('') : '';
+    const evoIds = u ? EVO_OF.get(u.id) || [] : [];
+    const evo = evoIds.length ? `<div class="bp-group">진화 스킬 ${evoIds.length}개</div>` + evoIds.map(sid => bpSkillRow(sid, {
+      src: [SKILLS[SKILLS[sid].from] ? `진화 전 · ${esc(SKILLS[SKILLS[sid].from].name)}` : '', SKILLS[sid].cat ? '' : '마신 계산 대상 아님'].filter(Boolean).join(' · ') })).join('') : '';
     const html = u ? grp('고유 스킬', u.uniq ? [u.uniq] : []) + grp('초기 스킬', u.own || []) + grp('각성 스킬', u.awk || []) + evo : '';
-    const cnt = u ? [u.uniq, ...(u.own || []), ...(u.awk || [])].filter(sid => sid && SKILLS[sid]).length + (u.evo || []).length : 0;
+    const cnt = u ? [u.uniq, ...(u.own || []), ...(u.awk || [])].filter(sid => sid && SKILLS[sid]).length + evoIds.length : 0;
     $('bpOwnCount').textContent = cnt ? `${cnt}개` : '';
     $('bpOwnList').innerHTML = html || '<div class="empty-msg">육성마를 고르면 보유 스킬과 진화 스킬이 여기에 나옵니다.</div>';
   }
@@ -2064,7 +2232,7 @@ function renderBpModal() {
   const isParent = k === 'p1' || k === 'p2';
   $('bpInhTools').hidden = isParent;                 // 부모는 조부모의 완성 인자를 그대로 받아온다
   const quick = [];
-  const cartAdd = state.cart.filter(sid => SKILLS[sid] && !n.inh.includes(sid));
+  const cartAdd = state.cart.filter(sid => SKILLS[sid] && SKILLS[sid].kind !== 'evo' && !n.inh.includes(sid));
   if (!isParent) quick.push(...cartAdd.map(sid => `<button data-add="${sid}">＋ ${esc(SKILLS[sid].name)}</button>`));
   $('bpQuick').hidden = isParent;
   $('bpQuick').innerHTML = quick.length ? `<span class="k">장바구니에서 빠른 추가</span>${quick.join('')}${cartAdd.length > 1 ? '<button data-addall="1">장바구니 전부</button>' : ''}`
@@ -2492,7 +2660,7 @@ function bpWireSearch(inputId, resId, field) {
     if (!normQ(q)) { box.hidden = true; return; }
     const have = new Set(state.bp[state.bpOpen][field]);
     const gains = currentGains();
-    const hits = Object.values(SKILLS).filter(s => s.kind !== 'card' && skillMatches(s, q) && !have.has(s.id))
+    const hits = Object.values(SKILLS).filter(s => s.kind !== 'card' && s.kind !== 'evo' && skillMatches(s, q) && !have.has(s.id))   // 진화 스킬은 인자로 물려받을 수 없다
       .sort((a, b) => (gains.get(b.id) ?? -1) - (gains.get(a.id) ?? -1)).slice(0, 40);
     // 완성 된 인자 검색에서만 히든·시나리오 인자도 찾는다
     const ex = field === 'fac' ? EXT_FAC.filter(f => !state.bp[state.bpOpen].ext.includes(f.key) && (normQ(f.name).includes(normQ(q)) || (f.alias && normQ(f.alias).includes(normQ(q))))).slice(0, 20) : [];

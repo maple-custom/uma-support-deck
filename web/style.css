@@ -1165,3 +1165,17 @@ body.bp-nogain #bpNodes .fchip > b, body.bp-nogain #bpOvGrid .fchip > b { displa
 .own-rest { display: contents; }
 .own-rest[hidden] { display: none; }
 .own-more { border: 1px dashed #c4b5fd; background: #fff; color: #6d28d9; border-radius: 999px; font: inherit; font-size: 11px; padding: 2px 9px; cursor: pointer; }
+
+/* 진화 스킬 */
+.bg-evo { background: linear-gradient(90deg, #ffdcec, #fff3f8 70%); border: 1px solid #f3a6c8; }
+.bg-evo:hover { background: linear-gradient(90deg, #ffcbe2, #ffeaf3 70%); }
+.in-cart.bg-evo { box-shadow: 0 0 0 2px var(--accent) inset; }
+.bp-sk.bg-evo { box-shadow: inset 3px 0 0 #ec4899; }
+.cart-item.evo { border-color: #f3a6c8; background: linear-gradient(180deg, #ffe9f3, #fff 60%); }
+.src-uma .lbl.evo { background: #db2777; }
+.src-uma > img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: top; background: #fff; }
+/* 구간 강화: 강화된 채 발동하는 구간 */
+.tag.enh { background: #fce7f3; color: #be185d; font-weight: 600; }
+.act-row .bar.enh { background: #db2777; }
+.act-row .at .info .we { font-style: normal; color: #be185d; margin-left: 8px; font-weight: 600; }
+.act-row .at .info .we.off { color: var(--muted); font-weight: 400; }

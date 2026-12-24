@@ -10,10 +10,15 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="theme-trecen.css"><!-- 베이지 테마: 이 줄을 지우면 원래 색 -->
 <link rel="stylesheet" href="mobile.css"><!-- 휴대폰 배치 -->
+<link rel="stylesheet" href="sidebar.css"><!-- 왼쪽 메뉴: 이 줄을 지우면 예전 상단 바 -->
 </head>
 <body>
 <header class="topbar">
   <button class="brand" id="brandHome" title="메인 화면으로"><img class="brand-ic" src="icon.svg" alt=""><span class="brand-tx"><b>트레센 공방</b><small>서폿카 편성기</small></span></button>
+  <button class="side-btn" id="sideBtn" type="button">
+    <svg class="i-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg>
+    <svg class="i-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6"/></svg>
+  </button>
   <nav class="main-tabs" id="mainTabs">
     <button data-v="deck"><span class="long">① 서포트 카드 편성</span><span class="short">① 편성</span></button>
     <button data-v="race"><span class="long">② 마신표</span><span class="short">② 마신표</span></button>
@@ -35,7 +40,9 @@
       </div>
     </div>
   </div>
+  <section class="pvp" id="pvpPanel" aria-label="임박한 이벤트" hidden></section>
 </header>
+<button class="side-handle" id="sideHandle" type="button" title="메뉴 열기" aria-label="메뉴 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 
 <!-- 메인 화면 (접속하면 여기서 시작, 상단 바 숨김) -->
 <main class="home" id="tabHome" hidden>
@@ -65,7 +72,7 @@
     <button class="home-card" data-go="bp"><span class="no">④</span><b>청사진</b>
       <span>육성마·부모·조부모 계보를 짜고 상성, 계승·진화 스킬, 적·청·녹인자를 관리합니다. 계승 원천 자동 배치도 돼요.</span></button>
   </section>
-  <p class="home-foot">한섭 출시 시점은 일섭 출시일 + 476일로 추정합니다 · 마신 = 기준 우마무스메 1000회 레이스 평균 · 상단 바의 <b>트레센 공방</b>를 누르면 언제든 이 화면으로 돌아옵니다</p>
+  <p class="home-foot">한섭 출시 시점은 일섭 출시일 + 476일로 추정합니다 · 마신 = 기준 우마무스메 1000회 레이스 평균 · 메뉴 맨 위 <b>트레센 공방</b>을 누르면 언제든 이 화면으로 돌아옵니다</p>
 </main>
 
 <!-- ① 서포트 카드 편성 탭 -->
@@ -89,7 +96,7 @@
       <h2>획득 가능 스킬 <span class="muted" id="deckSkillCount"></span></h2>
       <label class="chk"><input type="checkbox" id="chkDeckOnlyRank"> 이 코스에서 마신 이득 있는 스킬만</label>
     </div>
-    <p class="muted hint-line">마신 값은 상단에서 고른 코스·각질 기준입니다. 클릭하면 장바구니에 담깁니다.</p>
+    <p class="muted hint-line">마신 값은 지금 고른 코스·각질 기준입니다. 클릭하면 장바구니에 담깁니다.</p>
     <div id="deckSkills" class="deck-skills"></div>
   </section>
 
@@ -110,7 +117,7 @@
           <div id="courseMap" class="course-map"></div>
           <div class="act-head">
             <span>스킬 발동 위치</span>
-            <span class="muted">장바구니에 담은 스킬 · 랭킹에서 마우스를 올린 스킬 (진할수록 그 구간에서 발동할 확률이 높음 · 두 번 발동하는 스킬은 <b style="color:#e8590c">1회째</b> / <b style="color:#1d4ed8">2회째</b> / <b style="color:#15803d">3회째</b>)</span>
+            <span class="muted">장바구니에 담은 스킬 · 랭킹에서 마우스를 올린 스킬 (진할수록 그 구간에서 발동할 확률이 높음 · 두 번 발동하는 스킬은 <b style="color:#e8590c">1회째</b> / <b style="color:#1d4ed8">2회째</b> / <b style="color:#15803d">3회째</b> · 구간에 따라 강화되는 진화 스킬은 강화된 채 발동하는 구간을 <b style="color:#db2777">분홍색</b>으로 표시)</span>
           </div>
           <div id="actRows" class="act-rows"></div>
         </div>
@@ -126,7 +133,7 @@
           <button data-v="pas">패시브</button>
         </div>
         <select id="rankKind" title="스킬 종류">
-          <option value="common">공용 스킬</option><option value="inherit">계승 스킬</option><option value="unique">고유 스킬</option>
+          <option value="common">공용 스킬</option><option value="inherit">계승 스킬</option><option value="unique">고유 스킬</option><option value="evo">진화 스킬</option>
         </select>
         <input type="search" id="rankSearch" placeholder="스킬·캐릭터 이름 검색">
         <select id="rankRarity">
@@ -157,7 +164,7 @@
         <span class="tag ev-cond ev-1">추월</span><span class="tag ev-cond ev-2">경합</span><span class="tag ev-cond ev-3">막힘</span> 레이스마다 일어날 수도 안 일어날 수도 있는 사건 — 일어나기 어려울수록 진한 색 (마신은 일어났을 때 값) ·
         <span class="tag inferred">추정</span> 조건식 없이 설명으로 위치 추정 ·
         <span class="tag nopos">시점 불명</span> ·
-        <span class="tag twice">2회 발동</span> 레이스 중 여러 번 발동(모든 발동의 마신 포함) ·
+        <span class="tag twice">2회 발동</span> 레이스 중 여러 번 발동(모든 발동의 마신 포함) · <span class="tag enh">구간 강화</span> 발동 지점에 따라 효과가 강화됨(마신은 강화·기본을 비율대로 합산) ·
         <span class="tag delay">지연발동</span> 가속 스킬이 종반 시작보다 늦은 고정 지점에서 발동 ·
         <span class="tag spurt">전력 스퍼트</span> 전력 스퍼트 가속 상승(뻗어 나간다)
       </div>
@@ -441,8 +448,10 @@
 </div>
 
 <script src="data/courses.js"></script>
+<script src="data/pvp.js"></script>
 <script src="data/skills.js"></script>
 <script src="data/gains.js"></script>
+<script src="data/evo.js"></script>
 <script src="data/cards.js"></script>
 <script src="data/umas.js"></script>
 <script src="data/uma_colors.js"></script>

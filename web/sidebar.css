@@ -1,0 +1,135 @@
+/* 왼쪽 메뉴(폭 761px 이상): 상단 바를 왼쪽 세로 메뉴로 — 로고 → 탭 → 코스 조건 상자.
+   휴대폰(760px 이하)은 mobile.css의 아래 고정 탭 그대로.
+   index.html에서 이 파일 링크 한 줄을 지우면 예전 상단 바로 돌아갑니다. */
+@media (min-width: 761px) {
+  :root { --side: 224px; }
+  html { scroll-padding-top: 14px; }
+  body:not(.at-home) { padding-left: var(--side); }
+
+  .topbar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side); min-height: 0;
+    flex-direction: column; align-items: stretch; gap: 0; padding: 16px 12px; overflow: hidden auto;
+    border-bottom: 0; border-right: 1px solid var(--line); box-shadow: 2px 0 10px -8px rgba(90, 70, 40, .35); }
+  .brand { margin: 0 0 14px; padding: 6px 8px; }
+  .brand .brand-ic { width: 32px; height: 32px; }
+  .brand-tx b { font-size: 17px; }
+
+  .main-tabs { flex-direction: column; gap: 3px; padding: 4px; margin-bottom: 14px; }
+  .main-tabs button { padding: 10px 12px; text-align: left; font-size: 14px; border-radius: 8px; }
+
+  .controls { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px;
+    padding: 12px; background: #fffdf8; border: 1px solid var(--line); border-radius: 11px; }
+  .controls::before { content: '코스 조건'; order: -1; font-size: 14px; font-weight: 700; color: var(--text);
+    padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .ctl { flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+  .ctl select { width: 100%; max-width: none; min-width: 0; padding: 7px 4px 7px 6px; font-size: 13px; }
+  .controls .seg { display: flex; }
+  .controls .seg button { flex: 1; padding: 7px 0; }
+  .controls > .ctl:nth-child(1) { order: 5; }  /* 서버 */
+  .controls > .ctl:nth-child(2) { order: 1; }  /* 경기장 */
+  .controls > .ctl:nth-child(3) { order: 2; }                       /* 노면 */
+  .controls > .ctl:nth-child(4) { order: 3; }                       /* 거리 */
+  .controls > .ctl:nth-child(5) { order: 4; }  /* 각질 */
+
+  /* 상단 바가 비운 높이만큼 */
+  .cart-slot { top: 14px; }
+  .cart-slot .panel { max-height: calc(100vh - 28px); }
+  .bp-drawer { top: 14px; }
+  .bp-stage { width: min(100%, calc((100vh - 34px) * 1920 / 1100)); }
+}
+
+/* ---- 임박한 이벤트: 챔미·LoH·기능 시험·인자 연구 (휴대폰에서는 상단이 너무 길어져 숨김) */
+.pvp { display: none; }
+@media (min-width: 761px) {
+  .pvp:not([hidden]) { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .pvp h2 { font-size: 14px; font-weight: 700; padding: 0 2px; display: flex; align-items: center; justify-content: space-between; }
+  .pvp-more { border: 0; background: none; padding: 2px 4px; font-size: 12px; font-weight: 600; color: #8a7b62; border-radius: 5px; }
+  .pvp-more:hover { background: #f1eadc; color: #4a3a22; }
+  .pvp:not(.all) .pvp-ev:nth-child(n+6) { display: none; }
+  .pvp-ev { --k: #b0761a; display: block; width: 100%; padding: 7px 9px 8px 10px; text-align: left; line-height: 1.4; color: var(--text);
+    background: #fffdf8; border: 1px solid var(--line); border-left: 4px solid var(--k); border-radius: 9px; }
+  .pvp-ev.k-loh { --k: #4d6fa8; }
+  .pvp-ev.k-exam { --k: #7d5a96; }
+  .pvp-ev.k-factor { --k: #22807a; }
+  button.pvp-ev:not(:disabled):hover { background: #f8f1e2; border-color: var(--k); }
+  .pvp-ev.on { background: #e9f2ea; border-color: #24563f; }
+  .pvp-ev:disabled { cursor: default; opacity: .75; }
+  .pvp-ev span { display: block; }
+  .pvp-ev .r1 { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+  .pvp-ev .r1 i { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--k); border-radius: 4px; padding: 0 5px; }
+  .pvp-ev .r1 em { margin-left: auto; font-style: normal; font-weight: 700; color: #8a4b12; }
+  .pvp-ev .r1 em.now { color: #1f7a4d; }
+  .pvp-ev .r2 { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .pvp-ev .r3 { font-size: 11.5px; color: var(--muted); }
+  .pvp-ev u { text-decoration: none; font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+  .pvp-ev s { color: #b3391f; white-space: nowrap; }
+}
+/* 창이 낮으면 메뉴를 조금 촘촘하게 하고 가까운 3개, 더 낮으면 2개만 */
+@media (min-width: 761px) and (max-height: 1100px) {
+  .topbar { padding-block: 10px; }
+  .brand { margin-bottom: 8px; }
+  .side-btn { top: 14px; }
+  .main-tabs { margin-bottom: 10px; }
+  .main-tabs button { padding-block: 7px; }
+  .controls { gap: 7px; padding: 10px 12px; }
+  .controls::before { padding-bottom: 6px; }
+  .ctl { gap: 2px; }
+  .ctl select { padding-block: 5px; }
+  .controls .seg button { padding-block: 5px; }
+  .pvp:not([hidden]) { margin-top: 10px; }
+  .pvp:not(.all) .pvp-ev:nth-child(n+5) { display: none; }
+}
+@media (min-width: 761px) and (max-height: 860px) {
+  .main-tabs button { padding-block: 5px; }
+  .pvp:not(.all) .pvp-ev:nth-child(n+4) { display: none; }
+}
+
+/* ---- 숨기기/고정 */
+.side-btn, .side-handle { display: none; }
+@media (min-width: 761px) {
+  .side-btn { position: absolute; top: 20px; right: 12px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
+    border: 1px solid transparent; border-radius: 8px; background: none; color: #8a7b62; }
+  .side-btn:hover { background: #f1eadc; border-color: var(--line); color: #4a3a22; }
+  .side-btn svg, .side-handle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .side-btn .i-pin, .side-hidden .side-btn .i-hide { display: none; }
+  .side-hidden .side-btn .i-pin { display: block; }
+
+  .side-ready:not(.at-home) { transition: padding-left .28s cubic-bezier(.22, .8, .3, 1); }
+  .side-ready .topbar { transition: transform .28s cubic-bezier(.22, .8, .3, 1), box-shadow .28s; }
+  body.side-hidden:not(.at-home) { padding-left: 0; }
+  .side-hidden .topbar { transform: translateX(-100%); box-shadow: none; z-index: 44; }   /* 창(50)보다는 아래 */
+  .side-hidden.side-peek .topbar { transform: none; box-shadow: 10px 0 30px -10px rgba(60, 45, 20, .45); }
+
+  /* 숨겼을 때 왼쪽 끝에 남는 손잡이 (본문 여백 14px 안에 들어감) */
+  .side-hidden:not(.at-home) .side-handle { position: fixed; left: 0; top: 50%; width: 13px; height: 64px; margin-top: -32px; padding: 0; z-index: 43;
+    display: grid; place-items: center; border: 1px solid #d9ccb2; border-left: 0; border-radius: 0 8px 8px 0; background: #e9e0cd; color: #6b4d1f; }
+  .side-handle svg { width: 12px; height: 12px; stroke-width: 3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-ready:not(.at-home), .side-ready .topbar { transition: none; }
+}
+
+/* 본문이 메뉴 폭만큼 좁아졌으므로 칸을 나누는 기준도 그만큼 넓은 화면으로 옮긴다. 메뉴를 숨기면 원래 기준 */
+@media (min-width: 761px) and (max-width: 1480px) {
+  /* 세 칸이 안 들어가면 장바구니를 편성 아래(왼쪽 칸)에 둔다 — 긴 스킬 목록 밑으로 밀리지 않게 */
+  body:not(.side-hidden) .layout-deck { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  body:not(.side-hidden) .layout-deck > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  body:not(.side-hidden) .layout-deck .cart-slot { grid-column: 1; grid-row: 2; position: static; }
+  body:not(.side-hidden) .layout-race { grid-template-columns: minmax(0, 1fr) 320px; }
+  body:not(.side-hidden) .course-top { grid-template-columns: 280px minmax(0, 1fr); }
+}
+@media (min-width: 761px) and (max-width: 1240px) {
+  body:not(.side-hidden) .layout-race { grid-template-columns: minmax(0, 1fr); }
+  body:not(.side-hidden) .layout-race .cart-slot { position: static; }
+  body:not(.side-hidden) .cart-slot .panel { max-height: none; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  body:not(.side-hidden) .layout-deck { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  body:not(.side-hidden) .layout-deck > :nth-child(2), body:not(.side-hidden) .layout-deck .cart-slot { grid-column: 1; grid-row: auto; }
+  body:not(.side-hidden) .course-top { grid-template-columns: 1fr; }
+}
+@media (min-width: 1001px) and (max-width: 1350px) {
+  .side-hidden .layout-deck { grid-template-rows: auto 1fr; }
+  .side-hidden .layout-deck > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  .side-hidden .layout-deck .cart-slot { grid-column: 1; grid-row: 2; }
+  .side-hidden .course-top { grid-template-columns: 280px minmax(0, 1fr); }
+}
